@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useCallback, useEffect } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Shield,
@@ -35,7 +34,6 @@ import LocationAutocomplete from '@/components/LocationAutocomplete';
 import TriageWizard from '@/components/compliance/TriageWizard';
 import type { FocusTarget } from '@/components/compliance/ComplianceMapCanvas';
 import { STATE_BOUNDS, STATE_CODES, isStateCode } from '@/data/stateBounds';
-import { DASHBOARD_URL } from '@/lib/kajabi';
 
 const ComplianceMapCanvas = dynamic(() => import('@/components/compliance/ComplianceMapCanvas'), {
   ssr: false,
@@ -522,22 +520,22 @@ export default function MapPage() {
       {/* ── Top nav ── */}
       <header className="bg-white border-b border-gray-200 px-4 md:px-6 py-3 flex items-center justify-between flex-shrink-0 z-20">
         <div className="flex items-center gap-2.5">
-          <Link
-            href="/"
+          <a
+            href="https://www.loveyourlongevity.org"
+            target="_top"
             className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-700 transition-colors mr-1"
             aria-label="Back to home"
           >
             <ArrowLeft size={13} />
             <span>Home</span>
-          </Link>
-          {DASHBOARD_URL && (
-            <a
-              href={DASHBOARD_URL}
-              className="hidden sm:inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700 transition-colors mr-1"
-            >
-              Back to my dashboard
-            </a>
-          )}
+          </a>
+          <a
+            href="https://www.loveyourlongevity.org/library"
+            target="_top"
+            className="hidden sm:inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700 transition-colors mr-1"
+          >
+            Back to my dashboard
+          </a>
           <div className="w-7 h-7 bg-[#2563EB] rounded-lg flex items-center justify-center flex-shrink-0">
             <Shield size={14} className="text-white" />
           </div>

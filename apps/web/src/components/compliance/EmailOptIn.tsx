@@ -1,11 +1,10 @@
 'use client';
 
 import { Bell, ArrowRight } from 'lucide-react';
-import { KAJABI_URLS } from '@/lib/kajabi';
 
 export default function EmailOptIn() {
-  // NEXT_PUBLIC_KAJABI_ALERTS_URL (falls back to the Kajabi library, then the LYL site)
-  const kajabiUrl = KAJABI_URLS.alerts;
+  // Alerts sign-up form on the LYL landing page. target="_top" breaks out of the iframe embed.
+  const kajabiUrl = 'https://www.loveyourlongevity.org/free-map-landing-page#section-1782586003836';
 
   return (
     <section
@@ -29,8 +28,7 @@ export default function EmailOptIn() {
           <div className="flex justify-center">
             <a
               href={kajabiUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+              target="_top"
               className="inline-flex items-center justify-center gap-2 bg-[#2563EB] text-white text-sm font-semibold px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
             >
               Send Me Alerts — It's Free
