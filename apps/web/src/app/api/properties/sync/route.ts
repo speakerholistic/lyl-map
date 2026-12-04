@@ -12,6 +12,7 @@
  */
 
 import sql from '@/app/api/utils/sql';
+import { CMS_HEADERS } from '@/lib/server/cms';
 
 const CMS_API = 'https://data.cms.gov/provider-data/api/1/datastore/query';
 const NH_DATASET = '4pq5-n9py';
@@ -200,7 +201,7 @@ async function fetchPage(
   console.log('[Sync] GET', url);
 
   const res = await fetch(url, {
-    headers: { Accept: 'application/json' },
+    headers: CMS_HEADERS,
     signal: AbortSignal.timeout(25000),
   });
 

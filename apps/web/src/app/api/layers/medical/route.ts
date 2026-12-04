@@ -9,6 +9,7 @@
  */
 
 import sql from '@/app/api/utils/sql';
+import { CMS_HEADERS, hasDatabase } from '@/lib/server/cms';
 import type { MedicalProvider, MedicalProviderType } from '@/data/layerTypes';
 
 const CMS_API_BASE = 'https://data.cms.gov/provider-data/api/1/datastore/query';
@@ -273,7 +274,7 @@ async function fetchCMSMedical(
   try {
     const res = await fetch(`${CMS_API_BASE}/${datasetId}/0`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...CMS_HEADERS, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(7000),
     });
@@ -377,9 +378,28 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const state = url.searchParams.get('state') ?? undefined;
 
+  // DB is optional: without DATABASE_URL (or if a query fails) use the named list directly.
+  const namedFor = (st?: string) =>
+    st
+      ? NAMED_LOCAL_PROVIDERS.filter((p) => p.state.toUpperCase() === st.toUpperCase())
+      : NAMED_LOCAL_PROVIDERS;
+  const safeFromDB = async (st?: string): Promise<MedicalProvider[]> => {
+    if (!hasDatabase()) return namedFor(st);
+    try {
+      return await fetchFromDB(st);
+    } catch (e) {
+      console.warn('[Layer 5 Medical] DB query skipped', e);
+      return namedFor(st);
+    }
+  };
+
   try {
-    // Always seed named providers first
-    await seedNamedProviders();
+    // Seed named providers first when a DB is configured
+    if (hasDatabase()) {
+      await seedNamedProviders().catch((e) =>
+        console.warn('[Layer 5 Medical] seed skipped', e)
+      );
+    }
 
     if (state) {
       // Try CMS for all three types in parallel
@@ -387,7 +407,7 @@ export async function GET(request: Request) {
         fetchCMSMedical('hospital', state),
         fetchCMSMedical('home_health', state),
         fetchCMSMedical('hospice', state),
-        fetchFromDB(state),
+        safeFromDB(state),
       ]);
 
       const cmsProviders = [...hospitals, ...homeHealth, ...hospice];
@@ -409,7 +429,7 @@ export async function GET(request: Request) {
     }
 
     // National view — serve from DB (named providers always included)
-    const dbProviders = await fetchFromDB();
+    const dbProviders = await safeFromDB();
     return Response.json({
       source: 'db',
       providers: dbProviders,

@@ -4,9 +4,8 @@
  * for drawing ownership trails on the map.
  */
 
-import sql from '@/app/api/utils/sql';
 import type { OwnershipChain } from '@/data/layerTypes';
-import mockProperties from '@/data/mockProperties';
+import { fetchStateFromCMS, requestOrigin, safeQuery } from '@/lib/server/cms';
 
 // Assign consistent accent colors to ownership chains
 const CHAIN_COLORS = [
@@ -62,39 +61,35 @@ function buildOwnershipChains(
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const state = url.searchParams.get('state') ?? undefined;
+  const state = url.searchParams.get('state')?.trim().toUpperCase() || undefined;
 
-  try {
-    const rows = state
-      ? await sql`SELECT id, operator, ownership_chain FROM properties WHERE state = ${state.toUpperCase()} LIMIT 200`
-      : await sql`SELECT id, operator, ownership_chain FROM properties LIMIT 500`;
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const props = (rows as any[]).map((r) => ({
+  // Saved DB copy when configured, otherwise live CMS data for the state.
+  // No state and no DB → no chains (sample data is never used).
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows = await safeQuery<any>((sql) =>
+    state
+      ? sql`SELECT id, operator, ownership_chain FROM properties WHERE state = ${state} LIMIT 2000`
+      : sql`SELECT id, operator, ownership_chain FROM properties LIMIT 500`
+  );
+  let source: Array<{ id: string; operator: string; ownershipChain?: string }> = (rows ?? []).map(
+    (r) => ({
       id: r.id,
       operator: r.operator ?? 'Unknown',
       ownershipChain: r.ownership_chain,
-    }));
+    })
+  );
 
-    const source =
-      props.length > 0
-        ? props
-        : mockProperties.map((p) => ({
-            id: p.id,
-            operator: p.operator,
-            ownershipChain: p.ownershipChain,
-          }));
-
-    const chains = buildOwnershipChains(source);
-    return Response.json({ chains });
-  } catch {
-    const chains = buildOwnershipChains(
-      mockProperties.map((p) => ({
+  if (source.length === 0 && state) {
+    try {
+      source = (await fetchStateFromCMS(state, requestOrigin(request))).properties.map((p) => ({
         id: p.id,
         operator: p.operator,
         ownershipChain: p.ownershipChain,
-      }))
-    );
-    return Response.json({ chains });
+      }));
+    } catch (e) {
+      console.error('[Layer ownership] CMS fetch failed', e);
+    }
   }
+
+  return Response.json({ chains: buildOwnershipChains(source) });
 }
