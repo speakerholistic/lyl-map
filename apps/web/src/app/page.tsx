@@ -166,7 +166,7 @@ export default function LandingPage() {
       <section className="bg-gradient-to-br from-[#EFF6FF] via-white to-white border-b border-gray-100 px-4 md:px-8 py-16 md:py-24">
         <div className="max-w-4xl mx-auto text-center">
           <span className="inline-flex items-center gap-1.5 bg-white border border-blue-200 text-blue-600 rounded-full px-3.5 py-1.5 text-xs font-semibold mb-6 shadow-sm">
-            <Shield size={12} /> Preview — Sample Data · CMS Dataset Connecting Soon
+            <Shield size={12} /> Data from the CMS federal database
           </span>
           <h1 className="text-3xl md:text-5xl font-bold text-gray-900 leading-tight mb-5">
             The Nursing Home Compliance Map

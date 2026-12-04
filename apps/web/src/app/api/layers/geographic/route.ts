@@ -4,9 +4,8 @@
  * Buckets facilities into ~50mi grid cells and returns cluster centroids.
  */
 
-import sql from '@/app/api/utils/sql';
 import type { DensityCluster } from '@/data/layerTypes';
-import mockProperties from '@/data/mockProperties';
+import { fetchStateFromCMS, requestOrigin, safeQuery } from '@/lib/server/cms';
 
 // Grid bucket size in decimal degrees (~55 miles lat, ~45 miles lng at 40°N)
 const BUCKET_LAT = 0.8;
@@ -49,32 +48,33 @@ function buildClusters(
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const state = url.searchParams.get('state') ?? undefined;
+  const state = url.searchParams.get('state')?.trim().toUpperCase() || undefined;
 
-  try {
-    const rows = state
-      ? await sql`SELECT lat, lng, status FROM properties WHERE state = ${state.toUpperCase()}`
-      : await sql`SELECT lat, lng, status FROM properties LIMIT 500`;
+  // Saved DB copy when configured, otherwise live CMS data for the state.
+  // No state and no DB → no clusters (sample data is never used).
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows = await safeQuery<any>((sql) =>
+    state
+      ? sql`SELECT lat, lng, status FROM properties WHERE state = ${state}`
+      : sql`SELECT lat, lng, status FROM properties LIMIT 500`
+  );
+  let source: Array<{ lat: number; lng: number; status: string }> = (rows ?? []).map((r) => ({
+    lat: parseFloat(r.lat),
+    lng: parseFloat(r.lng),
+    status: r.status,
+  }));
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const props = rows.map((r: any) => ({
-      lat: parseFloat(r.lat),
-      lng: parseFloat(r.lng),
-      status: r.status,
-    }));
-
-    // If DB is empty, fall back to mock
-    const source =
-      props.length > 0
-        ? props
-        : mockProperties.map((p) => ({ lat: p.lat, lng: p.lng, status: p.status }));
-    const clusters = buildClusters(source);
-
-    return Response.json({ clusters });
-  } catch {
-    const clusters = buildClusters(
-      mockProperties.map((p) => ({ lat: p.lat, lng: p.lng, status: p.status }))
-    );
-    return Response.json({ clusters });
+  if (source.length === 0 && state) {
+    try {
+      source = (await fetchStateFromCMS(state, requestOrigin(request))).properties.map((p) => ({
+        lat: p.lat,
+        lng: p.lng,
+        status: p.status,
+      }));
+    } catch (e) {
+      console.error('[Layer geographic] CMS fetch failed', e);
+    }
   }
+
+  return Response.json({ clusters: buildClusters(source) });
 }

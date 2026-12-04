@@ -140,7 +140,9 @@ export default function PropertyProfilePanel({ property, onClose }: Props) {
           <div className="text-lg font-semibold text-gray-900">
             ${(property.monthlyFee / 1000).toFixed(1)}k
           </div>
-          <p className="text-xs text-gray-500 mt-1">Monthly Cost</p>
+          <p className="text-xs text-gray-500 mt-1" title="Estimate, not a reported figure">
+            Est. Monthly Cost
+          </p>
         </div>
       </div>
 
@@ -280,9 +282,9 @@ export default function PropertyProfilePanel({ property, onClose }: Props) {
           <div className="flex flex-col gap-2">
             {[
               {
-                label: 'Monthly Cost',
+                label: 'Est. Monthly Cost',
                 value: `$${property.monthlyFee.toLocaleString()}`,
-                tip: 'Estimated monthly fee based on CMS regional data',
+                tip: 'Estimated monthly fee based on CMS regional data — not a reported figure',
               },
               {
                 label: 'Est. Revenue per Bed',
@@ -310,6 +312,10 @@ export default function PropertyProfilePanel({ property, onClose }: Props) {
               </div>
             ))}
           </div>
+          <p className="text-xs text-gray-500 mt-3 leading-relaxed">
+            Source: CMS Care Compare, updated monthly by CMS. Monthly cost and revenue per bed are
+            estimates, not figures reported by the care home.
+          </p>
         </div>
 
         {/* Dynamic CTA */}

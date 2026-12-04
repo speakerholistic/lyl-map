@@ -23,7 +23,6 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
 import type { Property, ComplianceStatus } from '@/data/mockProperties';
-import mockProperties from '@/data/mockProperties';
 import type { LayerId, LayerData } from '@/data/layerTypes';
 import UrgencyBanner from '@/components/compliance/UrgencyBanner';
 import PropertyProfilePanel from '@/components/compliance/PropertyProfilePanel';
@@ -251,10 +250,28 @@ const STATUS_FILTERS: { value: '' | ComplianceStatus; label: string }[] = [
 const US_STATES = STATE_CODES;
 
 interface FetchResult {
-  source: 'cms' | 'db' | 'mock';
+  /** cms = live CMS API, snapshot = static copy of CMS data, db = saved copy, none = nothing loaded */
+  source: 'cms' | 'snapshot' | 'db' | 'none' | 'mock';
   properties: Property[];
+  /** CMS processing date of the data (YYYY-MM-DD) */
+  dataDate?: string;
   note?: string;
+  error?: string;
 }
+
+/** "2026-11-01" → "November 1, 2026" (parsed as a calendar date, no timezone shift) */
+function formatDataDate(d?: string): string | null {
+  const m = d?.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+}
+
+const LOAD_ERROR_MESSAGE =
+  'We could not load care home data right now. Please try again in a few minutes.';
 
 async function fetchProperties(state: string, city?: string): Promise<FetchResult> {
   try {
@@ -263,10 +280,13 @@ async function fetchProperties(state: string, city?: string): Promise<FetchResul
     // Pass city to API for server-side filtering when no state is specified
     if (city && !state) params.set('city', city);
     const res = await fetch(`/api/properties?${params.toString()}`);
-    if (!res.ok) return { source: 'mock', properties: mockProperties };
-    return await res.json();
+    const json = (await res.json().catch(() => null)) as FetchResult | null;
+    if (!res.ok || !json || json.error || !Array.isArray(json.properties)) {
+      return { source: 'none', properties: [], error: json?.error ?? LOAD_ERROR_MESSAGE };
+    }
+    return json;
   } catch {
-    return { source: 'mock', properties: mockProperties };
+    return { source: 'none', properties: [], error: LOAD_ERROR_MESSAGE };
   }
 }
 
@@ -333,8 +353,9 @@ export default function MapPage() {
   // True once ?state= has been read from the URL, so we don't overwrite it first
   const [urlLoaded, setUrlLoaded] = useState(false);
 
-  // Fetch once the user has committed a city pick OR chosen a state
   const hasUserInput = !!(stateFilter || committedCity || searchQuery.trim());
+  // Only hit the API once the user has chosen a state or committed a city pick
+  const canFetch = !!(stateFilter || committedCity);
 
   // Show tour on first visit
   useEffect(() => {
@@ -400,10 +421,14 @@ export default function MapPage() {
     });
   }, []);
 
-  const { data: fetchResult, isLoading } = useQuery<FetchResult>({
+  const {
+    data: fetchResult,
+    isLoading,
+    refetch: refetchProperties,
+  } = useQuery<FetchResult>({
     queryKey: ['properties', stateFilter, committedCity],
     queryFn: () => fetchProperties(stateFilter, committedCity),
-    enabled: hasUserInput,
+    enabled: canFetch,
     staleTime: 5 * 60 * 1000,
     // no placeholderData — start truly empty
   });
@@ -484,8 +509,18 @@ export default function MapPage() {
     medical: medLoading,
   };
 
-  const allProperties = fetchResult?.properties ?? [];
-  const dataSource = fetchResult?.source ?? 'mock';
+  const allProperties = canFetch ? (fetchResult?.properties ?? []) : [];
+  const dataSource = canFetch ? (fetchResult?.source ?? 'none') : 'none';
+  const loadError = canFetch && !isLoading ? fetchResult?.error : undefined;
+  const hasCmsData = dataSource === 'cms' || dataSource === 'snapshot' || dataSource === 'db';
+  const dataDateLabel = formatDataDate(fetchResult?.dataDate);
+  // Only claim "live" when the records really came from CMS on this request
+  const sourceLabel =
+    dataSource === 'cms'
+      ? 'Live data from the CMS federal database'
+      : dataSource === 'snapshot'
+        ? `CMS federal data${dataDateLabel ? `, updated ${dataDateLabel}` : ''}`
+        : 'Saved copy of CMS federal data';
 
   const filteredProperties = allProperties.filter((prop) => {
     const q = searchQuery.toLowerCase();
@@ -695,28 +730,26 @@ export default function MapPage() {
 
           <div className="ml-auto flex items-center gap-2 flex-shrink-0">
             {isLoading && <Loader2 size={12} className="text-blue-500 animate-spin" />}
-            {hasUserInput && (
+            {canFetch && !loadError && (
               <span className="text-xs text-gray-400 whitespace-nowrap">
                 {visibleProperties.length} found
               </span>
             )}
-            {!hasUserInput && (
+            {!canFetch && (
               <span className="text-xs text-gray-400 italic whitespace-nowrap hidden sm:block">
                 Select a state or city
               </span>
             )}
-            {hasUserInput && (
+            {hasUserInput && hasCmsData && (
               <span
                 className={`rounded-full px-2 py-1 text-xs font-medium border whitespace-nowrap ${
                   dataSource === 'cms'
                     ? 'bg-green-50 border-green-100 text-green-700'
-                    : dataSource === 'db'
-                      ? 'bg-blue-50 border-blue-100 text-blue-700'
-                      : 'bg-yellow-50 border-yellow-100 text-yellow-700'
+                    : 'bg-blue-50 border-blue-100 text-blue-700'
                 }`}
-                title={fetchResult?.note}
+                title={fetchResult?.note ?? sourceLabel}
               >
-                {dataSource === 'cms' ? '● Live' : dataSource === 'db' ? '● Saved' : '● Demo'}
+                {dataSource === 'cms' ? '● Live' : '● CMS'}
               </span>
             )}
           </div>
@@ -751,25 +784,10 @@ export default function MapPage() {
             ))}
           </>
         )}
-        <span className="ml-auto text-xs text-gray-400 hidden md:block">
-          {dataSource === 'cms'
-            ? 'CMS Federal Database · State Regulatory · Quality Measures · 5-Layer Stack'
-            : 'Preview — Sample Data · CMS Dataset Connecting Soon'}
-        </span>
+        {hasCmsData && (
+          <span className="ml-auto text-xs text-gray-400 hidden md:block">{sourceLabel}</span>
+        )}
       </div>
-
-      {dataSource !== 'cms' && dataSource !== 'db' && (
-        <div className="bg-amber-50 border-y-2 border-amber-400 px-4 py-3">
-          <p className="text-sm font-bold text-amber-900">
-            Preview mode — sample data, not real care home records.
-          </p>
-          <p className="mt-1 text-xs text-amber-800">
-            Every care home name, rating and inspection finding shown here is fictional and
-            included only to demonstrate how the tool works. Do not use this preview to
-            evaluate a real care home. The live CMS dataset is being connected.
-          </p>
-        </div>
-      )}
 
       {/* ══ STEP 1: MAP — full width, no sidebar ══ */}
       <div
@@ -815,8 +833,27 @@ export default function MapPage() {
           ))}
         </div>
 
-        {/* Empty-state prompt */}
-        {!hasUserInput && !isLoading && (
+        {/* Load error — never fall back to sample data */}
+        {loadError && (
+          <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
+            <div
+              role="alert"
+              className="bg-white/95 backdrop-blur border border-gray-200 rounded-2xl shadow-lg px-6 py-5 max-w-sm text-center mx-4 pointer-events-auto"
+            >
+              <h3 className="text-sm font-bold text-gray-900 mb-2">Care home data unavailable</h3>
+              <p className="text-xs text-gray-600 leading-relaxed mb-3">{loadError}</p>
+              <button
+                onClick={() => refetchProperties()}
+                className="inline-flex items-center gap-1.5 bg-[#2563EB] text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+              >
+                Try again
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Empty-state prompt — no state chosen yet, so no pins are shown */}
+        {!stateFilter && !isLoading && !loadError && visibleProperties.length === 0 && (
           <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
             <div className="bg-white/95 backdrop-blur border border-gray-200 rounded-2xl shadow-lg px-6 py-5 max-w-sm text-center mx-4 pointer-events-auto">
               <div className="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center mx-auto mb-3">
@@ -853,8 +890,8 @@ export default function MapPage() {
                 </p>
               </div>
               <p className="text-xs text-gray-400 leading-relaxed">
-                Or type a city name in the search box. Care home pins will appear once you select a
-                location.
+                Or type a city name in the search box and pick it from the suggestions. Care home
+                pins from the CMS federal database will appear once you select a location.
               </p>
             </div>
           </div>

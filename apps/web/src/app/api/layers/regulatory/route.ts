@@ -7,9 +7,8 @@
  * Data is derived from CMS citation severity + state complaint records.
  */
 
-import sql from '@/app/api/utils/sql';
 import type { Title22Record, Title22Status } from '@/data/layerTypes';
-import mockProperties from '@/data/mockProperties';
+import { fetchStateFromCMS, requestOrigin, safeQuery } from '@/lib/server/cms';
 
 function derivedTitle22Status(citationCount: number, status: string, state: string): Title22Status {
   // California Title 22 specific
@@ -41,47 +40,51 @@ function derivedCategory(deficiencyTypes: string[]): string {
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const state = url.searchParams.get('state') ?? undefined;
+  const state = url.searchParams.get('state')?.trim().toUpperCase() || undefined;
 
-  try {
-    const rows = state
-      ? await sql`SELECT id, status, citation_count, deficiency_types, state, last_updated FROM properties WHERE state = ${state.toUpperCase()} LIMIT 200`
-      : await sql`SELECT id, status, citation_count, deficiency_types, state, last_updated FROM properties LIMIT 500`;
+  type Row = {
+    id: string;
+    status: string;
+    citation_count: number;
+    deficiency_types: string[] | null;
+    state: string;
+    last_updated: string | null;
+  };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const props = rows as any[];
-    const source =
-      props.length > 0
-        ? props
-        : mockProperties.map((p) => ({
-            id: p.id,
-            status: p.status,
-            citation_count: p.citationCount,
-            deficiency_types: p.deficiencyTypes,
-            state: p.state,
-            last_updated: new Date().toISOString(),
-          }));
+  // Saved DB copy when configured, otherwise live CMS data for the state.
+  // No state and no DB → no records (sample data is never used).
+  let source: Row[] =
+    (await safeQuery<Row>((sql) =>
+      state
+        ? sql`SELECT id, status, citation_count, deficiency_types, state, last_updated FROM properties WHERE state = ${state} LIMIT 2000`
+        : sql`SELECT id, status, citation_count, deficiency_types, state, last_updated FROM properties LIMIT 500`
+    )) ?? [];
 
-    const records: Title22Record[] = source.map((p) => ({
-      propertyId: p.id,
-      status: derivedTitle22Status(p.citation_count, p.status, p.state),
-      violationCount: p.citation_count,
-      lastActionDate:
-        typeof p.last_updated === 'string'
-          ? p.last_updated.slice(0, 10)
-          : new Date().toISOString().slice(0, 10),
-      category: derivedCategory(p.deficiency_types ?? []),
-    }));
-
-    return Response.json({ records });
-  } catch {
-    const records: Title22Record[] = mockProperties.map((p) => ({
-      propertyId: p.id,
-      status: derivedTitle22Status(p.citationCount, p.status, p.state),
-      violationCount: p.citationCount,
-      lastActionDate: new Date().toISOString().slice(0, 10),
-      category: derivedCategory(p.deficiencyTypes),
-    }));
-    return Response.json({ records });
+  if (source.length === 0 && state) {
+    try {
+      source = (await fetchStateFromCMS(state, requestOrigin(request))).properties.map((p) => ({
+        id: p.id,
+        status: p.status,
+        citation_count: p.citationCount,
+        deficiency_types: p.deficiencyTypes,
+        state: p.state,
+        last_updated: p.inspectionHistory[0]?.date ?? null,
+      }));
+    } catch (e) {
+      console.error('[Layer regulatory] CMS fetch failed', e);
+    }
   }
+
+  const records: Title22Record[] = source.map((p) => ({
+    propertyId: p.id,
+    status: derivedTitle22Status(p.citation_count, p.status, p.state),
+    violationCount: p.citation_count,
+    lastActionDate:
+      typeof p.last_updated === 'string' && p.last_updated
+        ? p.last_updated.slice(0, 10)
+        : new Date().toISOString().slice(0, 10),
+    category: derivedCategory(p.deficiency_types ?? []),
+  }));
+
+  return Response.json({ records });
 }
