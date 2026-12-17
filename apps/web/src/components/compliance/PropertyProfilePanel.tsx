@@ -284,7 +284,7 @@ export default function PropertyProfilePanel({ property, onClose }: Props) {
               {
                 label: 'Est. Monthly Cost',
                 value: `$${property.monthlyFee.toLocaleString()}`,
-                tip: 'Estimated monthly fee based on CMS regional data — not a reported figure',
+                tip: 'Estimated monthly fee based on Centers for Medicare & Medicaid Services regional data — not a reported figure',
               },
               {
                 label: 'Est. Revenue per Bed',
@@ -313,7 +313,7 @@ export default function PropertyProfilePanel({ property, onClose }: Props) {
             ))}
           </div>
           <p className="text-xs text-gray-500 mt-3 leading-relaxed">
-            Source: CMS Care Compare, updated monthly by CMS. Monthly cost and revenue per bed are
+            Source: Centers for Medicare & Medicaid Services Care Compare, updated monthly by the Centers for Medicare & Medicaid Services. Monthly cost and revenue per bed are
             estimates, not figures reported by the care home.
           </p>
         </div>

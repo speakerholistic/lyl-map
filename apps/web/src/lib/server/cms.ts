@@ -89,9 +89,9 @@ export function normalize(r: Record<string, any>): Property | null {
   if (r.abuse_icon === 'Y') defTypes.push('Abuse Flag');
   if (r.special_focus_status === 'SFF') defTypes.push('Special Focus Facility');
   if (r.special_focus_status === 'SFF Candidate') defTypes.push('SFF Candidate');
-  if (penalties > 0) defTypes.push(`${penalties} CMS Penalties`);
+  if (penalties > 0) defTypes.push(`${penalties} Centers for Medicare & Medicaid Services Penalties`);
   if (fines > 0 && fineAmt > 0) defTypes.push(`$${fineAmt.toLocaleString()} in Fines`);
-  if (defTypes.length === 0 && status !== 'clean') defTypes.push('CMS Health Deficiencies');
+  if (defTypes.length === 0 && status !== 'clean') defTypes.push('Centers for Medicare & Medicaid Services Health Deficiencies');
 
   const ownerChain = r.chain_name
     ? `${r.chain_name} — ${chainSize} facilities in chain`
@@ -144,13 +144,13 @@ export function normalize(r: Record<string, any>): Property | null {
       ? [
           {
             date: surveyDate,
-            type: 'CMS Annual Health Inspection',
+            type: 'Centers for Medicare & Medicaid Services Annual Health Inspection',
             findings:
               status === 'critical'
                 ? `${defCount} health deficiencies — ${penalties} total penalties on record`
                 : status === 'warning'
                   ? `${defCount} health deficiencies cited in last survey cycle`
-                  : 'Survey completed — no critical findings. See CMS Care Compare for full detail.',
+                  : 'Survey completed — no critical findings. See Centers for Medicare & Medicaid Services Care Compare for full detail.',
             severity: status === 'critical' ? 'G' : status === 'warning' ? 'D' : 'B',
           },
         ]

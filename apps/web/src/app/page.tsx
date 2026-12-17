@@ -146,7 +146,7 @@ export default function LandingPage() {
         </div>
         <div className="flex items-center gap-3">
           <a
-            href="https://loveyourlongevity.org/privacy"
+            href="https://www.loveyourlongevity.com/privacy"
             target="_blank"
             rel="noopener noreferrer"
             className="hidden md:inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700"
@@ -166,7 +166,7 @@ export default function LandingPage() {
       <section className="bg-gradient-to-br from-[#EFF6FF] via-white to-white border-b border-gray-100 px-4 md:px-8 py-16 md:py-24">
         <div className="max-w-4xl mx-auto text-center">
           <span className="inline-flex items-center gap-1.5 bg-white border border-blue-200 text-blue-600 rounded-full px-3.5 py-1.5 text-xs font-semibold mb-6 shadow-sm">
-            <Shield size={12} /> Data from the CMS federal database
+            <Shield size={12} /> Data from the federal Medicare database
           </span>
           <h1 className="text-3xl md:text-5xl font-bold text-gray-900 leading-tight mb-5">
             The Nursing Home Compliance Map
@@ -174,7 +174,7 @@ export default function LandingPage() {
             <span className="text-[#2563EB]">Every Family Should See</span>
           </h1>
           <p className="text-base md:text-lg text-gray-600 max-w-2xl mx-auto mb-8 leading-relaxed">
-            LYL Map pulls live data from the federal CMS database to show you the real compliance
+            LYL Map pulls live data from the federal Centers for Medicare & Medicaid Services database to show you the real compliance
             record of every nursing home, care home, and assisted living provider in the United
             States — before you or your loved one signs anything.
           </p>
@@ -304,22 +304,22 @@ export default function LandingPage() {
               {
                 title: 'Status Badge',
                 icon: <AlertTriangle size={15} className="text-yellow-500" />,
-                desc: 'Shows whether the care home has a clean record, active citations, or systemic violations — pulled from CMS penalty and deficiency data.',
+                desc: 'Shows whether the care home has a clean record, active citations, or systemic violations — pulled from Centers for Medicare & Medicaid Services penalty and deficiency data.',
               },
               {
                 title: 'Value Score & Quality Score',
                 icon: <TrendingUp size={15} className="text-blue-500" />,
-                desc: 'Two composite scores (0–100) built from CMS star ratings, staffing hours per resident, quality measures, and monthly fees. Higher is better.',
+                desc: 'Two composite scores (0–100) built from Centers for Medicare & Medicaid Services star ratings, staffing hours per resident, quality measures, and monthly fees. Higher is better.',
               },
               {
                 title: 'Staffing Ratio',
                 icon: <CheckCircle2 size={15} className="text-green-500" />,
-                desc: 'The ratio of staff to residents. A lower number (e.g. 1:4) means more staff per resident. "Not reported" means the care home didn\'t submit staffing data to CMS.',
+                desc: 'The ratio of staff to residents. A lower number (e.g. 1:4) means more staff per resident. "Not reported" means the care home didn\'t submit staffing data to the Centers for Medicare & Medicaid Services.',
               },
               {
                 title: 'Compliance History',
                 icon: <Shield size={15} className="text-blue-500" />,
-                desc: 'Lists the most recent CMS inspection findings including deficiency counts, severity levels, and any special focus or abuse flags.',
+                desc: 'Lists the most recent Centers for Medicare & Medicaid Services inspection findings including deficiency counts, severity levels, and any special focus or abuse flags.',
               },
               {
                 title: 'Quality Measures',
@@ -405,7 +405,7 @@ export default function LandingPage() {
             Ready to Look Up a Care Home?
           </h2>
           <p className="text-blue-100 text-sm md:text-base mb-8 leading-relaxed">
-            The map is free, no login required. All data comes directly from the federal CMS
+            The map is free, no login required. All data comes directly from the federal Centers for Medicare & Medicaid Services
             database. Start by selecting your state — results load in seconds.
           </p>
           <Link
@@ -434,7 +434,7 @@ export default function LandingPage() {
             WCAG 2.1 AA · 5-Layer Compliance Stack
           </span>
           <a
-            href="https://loveyourlongevity.org/privacy"
+            href="https://www.loveyourlongevity.com/privacy"
             target="_blank"
             rel="noopener noreferrer"
             className="text-xs text-gray-500 hover:text-gray-700 transition-colors inline-flex items-center gap-1"

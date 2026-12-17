@@ -517,10 +517,10 @@ export default function MapPage() {
   // Only claim "live" when the records really came from CMS on this request
   const sourceLabel =
     dataSource === 'cms'
-      ? 'Live data from the CMS federal database'
+      ? 'Live data from the Centers for Medicare & Medicaid Services federal database'
       : dataSource === 'snapshot'
-        ? `CMS federal data${dataDateLabel ? `, updated ${dataDateLabel}` : ''}`
-        : 'Saved copy of CMS federal data';
+        ? `Centers for Medicare & Medicaid Services federal data${dataDateLabel ? `, updated ${dataDateLabel}` : ''}`
+        : 'Saved copy of Centers for Medicare & Medicaid Services federal data';
 
   const filteredProperties = allProperties.filter((prop) => {
     const q = searchQuery.toLowerCase();
@@ -556,7 +556,7 @@ export default function MapPage() {
       <header className="bg-white border-b border-gray-200 px-4 md:px-6 py-3 flex items-center justify-between flex-shrink-0 z-20">
         <div className="flex items-center gap-2.5">
           <a
-            href="https://www.loveyourlongevity.org"
+            href="https://www.loveyourlongevity.com"
             target="_top"
             className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-700 transition-colors mr-1"
             aria-label="Back to home"
@@ -565,7 +565,7 @@ export default function MapPage() {
             <span>Home</span>
           </a>
           <a
-            href="https://www.loveyourlongevity.org/library"
+            href="https://www.loveyourlongevity.com/library"
             target="_top"
             className="hidden sm:inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700 transition-colors mr-1"
           >
@@ -581,7 +581,7 @@ export default function MapPage() {
         </div>
         <nav className="flex items-center gap-3 md:gap-4">
           <a
-            href="https://www.loveyourlongevity.org/privacy"
+            href="https://www.loveyourlongevity.com/privacy"
             target="_blank"
             rel="noopener noreferrer"
             className="hidden md:inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700 transition-colors"
@@ -749,7 +749,7 @@ export default function MapPage() {
                 }`}
                 title={fetchResult?.note ?? sourceLabel}
               >
-                {dataSource === 'cms' ? '● Live' : '● CMS'}
+                {dataSource === 'cms' ? '● Live' : '● Medicare'}
               </span>
             )}
           </div>
@@ -891,7 +891,7 @@ export default function MapPage() {
               </div>
               <p className="text-xs text-gray-400 leading-relaxed">
                 Or type a city name in the search box and pick it from the suggestions. Care home
-                pins from the CMS federal database will appear once you select a location.
+                pins from the Centers for Medicare & Medicaid Services federal database will appear once you select a location.
               </p>
             </div>
           </div>
@@ -1059,7 +1059,7 @@ export default function MapPage() {
             WCAG 2.1 AA · 5-Layer Compliance Stack
           </span>
           <a
-            href="https://www.loveyourlongevity.org/privacy"
+            href="https://www.loveyourlongevity.com/privacy"
             target="_blank"
             rel="noopener noreferrer"
             className="text-xs text-gray-500 hover:text-gray-700 transition-colors inline-flex items-center gap-1"

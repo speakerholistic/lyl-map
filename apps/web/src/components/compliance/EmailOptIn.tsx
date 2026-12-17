@@ -4,7 +4,7 @@ import { Bell, ArrowRight } from 'lucide-react';
 
 export default function EmailOptIn() {
   // Alerts sign-up form on the LYL landing page. target="_top" breaks out of the iframe embed.
-  const kajabiUrl = 'https://www.loveyourlongevity.org/free-map-landing-page#section-1782586003836';
+  const kajabiUrl = 'https://www.loveyourlongevity.com/free-map-landing-page#section-1782586003836';
 
   return (
     <section

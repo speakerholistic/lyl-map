@@ -276,7 +276,7 @@ export default function AdminGuidePage() {
                 },
                 {
                   label: 'Verify policy link resolves',
-                  detail: 'https://loveyourlongevity.org/privacy appears in nav + footer',
+                  detail: 'https://www.loveyourlongevity.com/privacy appears in nav + footer',
                   critical: true,
                 },
                 {
@@ -413,12 +413,12 @@ export default function AdminGuidePage() {
           <p className="text-xs text-gray-400">
             CareGuard Admin Guide · Policy:{' '}
             <a
-              href="https://loveyourlongevity.org/privacy"
+              href="https://www.loveyourlongevity.com/privacy"
               target="_blank"
               rel="noopener noreferrer"
               className="text-blue-500 hover:underline inline-flex items-center gap-0.5"
             >
-              loveyourlongevity.org/privacy <ExternalLink size={9} />
+              loveyourlongevity.com/privacy <ExternalLink size={9} />
             </a>
           </p>
         </div>

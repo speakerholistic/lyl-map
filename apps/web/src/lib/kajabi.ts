@@ -9,7 +9,7 @@
  */
 
 /** Final fallback for purchase links — never this map app. */
-export const LYL_SITE_URL = 'https://www.loveyourlongevity.org';
+export const LYL_SITE_URL = 'https://www.loveyourlongevity.com';
 
 /** True when `value` is an absolute http(s) URL that does not lead back into this map app. */
 export function isExternalUrl(value: string | undefined | null): value is string {
