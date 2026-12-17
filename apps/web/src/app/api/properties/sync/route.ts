@@ -83,9 +83,9 @@ async function upsertBatch(
     if (r.abuse_icon === 'Y') defTypes.push('Abuse Flag');
     if (r.special_focus_status === 'SFF') defTypes.push('Special Focus Facility');
     if (r.special_focus_status === 'SFF Candidate') defTypes.push('SFF Candidate');
-    if (penalties > 0) defTypes.push(`${penalties} CMS Penalties`);
+    if (penalties > 0) defTypes.push(`${penalties} Centers for Medicare & Medicaid Services Penalties`);
     if (fines > 0 && fineAmt > 0) defTypes.push(`$${fineAmt.toLocaleString()} in Fines`);
-    if (defTypes.length === 0 && status !== 'clean') defTypes.push('CMS Health Deficiencies');
+    if (defTypes.length === 0 && status !== 'clean') defTypes.push('Centers for Medicare & Medicaid Services Health Deficiencies');
 
     const ownerChain = r.chain_name
       ? `${r.chain_name} — ${chainSize} facilities in chain`
@@ -164,7 +164,7 @@ async function upsertBatch(
         await sql`
           INSERT INTO inspection_records (property_id, inspection_date, inspection_type, findings, severity)
           VALUES (
-            ${id}, ${surveyDate}, 'CMS Annual Health Inspection',
+            ${id}, ${surveyDate}, 'Centers for Medicare & Medicaid Services Annual Health Inspection',
             ${
               status === 'critical'
                 ? `${defCount} health deficiencies — ${penalties} total penalties`

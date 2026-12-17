@@ -21,7 +21,7 @@ import { fetchStateFromCMS, requestOrigin, safeQuery } from '@/lib/server/cms';
 
 const LOAD_ERROR =
   'We could not load care home data right now. Please try again in a few minutes.';
-const CHOOSE_STATE = 'Choose a state to load care homes from the CMS federal database.';
+const CHOOSE_STATE = 'Choose a state to load care homes from the Centers for Medicare & Medicaid Services federal database.';
 
 /** Cached copy from the optional Postgres DB. Returns [] when the DB is unset or fails. */
 async function fetchFromDB(state?: string, city?: string): Promise<Property[]> {
@@ -112,7 +112,7 @@ export async function GET(request: Request) {
         source: 'db',
         properties: dbProps,
         count: dbProps.length,
-        note: 'CMS unavailable — showing the most recent saved copy of CMS data',
+        note: 'Centers for Medicare & Medicaid Services data is unavailable — showing the most recent saved copy',
       });
 
     if (cmsFailed)
