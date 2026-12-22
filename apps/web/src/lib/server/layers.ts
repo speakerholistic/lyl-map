@@ -4,19 +4,20 @@
  *   cms/        skilled nursing  (Centers for Medicare & Medicaid Services)
  *   carehomes/  California care homes (Department of Social Services)
  *   hospice/    hospices (Medicare + California Department of Public Health)
+ *   canada/     Canadian nursing and residential care locations (Statistics Canada)
  *
  * These files are refreshed once a month by the GitHub workflow
  * .github/workflows/monthly-data-refresh.yml. Nothing here calls an outside
  * data source: visitor requests only ever read the saved files.
  */
 import type { MapLayer, Property } from '@/data/mockProperties';
-import { careHome, hospice } from '@/lib/layerMapping';
+import { canadaHome, careHome, hospice } from '@/lib/layerMapping';
 import { loadSnapshot } from '@/lib/server/cms';
 
-export const LAYERS: MapLayer[] = ['carehomes', 'snf', 'hospice'];
+export const LAYERS: MapLayer[] = ['carehomes', 'snf', 'hospice', 'canada'];
 
 export function parseLayer(v: string | null | undefined): MapLayer {
-  return v === 'carehomes' || v === 'hospice' ? v : 'snf';
+  return v === 'carehomes' || v === 'hospice' || v === 'canada' ? v : 'snf';
 }
 
 export interface LayerStateData {
@@ -31,13 +32,15 @@ export interface LayerStateData {
 const cache = new Map<string, { at: number; data: LayerStateData }>();
 const TTL_MS = 6 * 60 * 60 * 1000;
 
-async function loadFile(layer: 'carehomes' | 'hospice', state: string, origin: string): Promise<LayerStateData> {
+async function loadFile(layer: 'carehomes' | 'hospice' | 'canada', state: string, origin: string): Promise<LayerStateData> {
   const res = await fetch(`${origin}/data/${layer}/${state}.json`, { signal: AbortSignal.timeout(15000) });
   if (res.status === 404) return { properties: [], available: false };
   if (!res.ok) throw new Error(`Saved ${layer} data ${res.status}`);
   const json = (await res.json()) as { dataDate?: string; facilities?: unknown[] };
   const list = Array.isArray(json.facilities) ? json.facilities : [];
-  const properties = list.map((f) => (layer === 'carehomes' ? careHome(f) : hospice(f, state)));
+  const properties = list.map((f) =>
+    layer === 'carehomes' ? careHome(f) : layer === 'canada' ? canadaHome(f, state) : hospice(f, state)
+  );
   return { properties, dataDate: json.dataDate ?? undefined, available: true };
 }
 
