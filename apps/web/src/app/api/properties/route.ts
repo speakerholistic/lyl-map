@@ -36,6 +36,17 @@ export async function GET(request: Request) {
   if (layer === 'carehomes' && state !== 'CA')
     return Response.json({ source: 'none', layer, properties: [], count: 0, note: CA_ONLY });
 
+  // The California care homes file is too large for an API response; the map
+  // reads /data/carehomes/CA.json directly.
+  if (layer === 'carehomes')
+    return Response.json({
+      source: 'none',
+      layer,
+      properties: [],
+      count: 0,
+      note: 'Care home data is served from /data/carehomes/CA.json.',
+    });
+
   try {
     const data = await loadLayerState(layer, state, requestOrigin(request));
     return Response.json(
