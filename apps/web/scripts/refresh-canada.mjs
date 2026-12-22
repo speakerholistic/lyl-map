@@ -85,6 +85,15 @@ async function download() {
   }
 }
 
+/**
+ * Statistics Canada groups many kinds of facility under "nursing and
+ * residential care". Leave out the ones that are not homes for older adults
+ * (addiction and mental health programs, youth and rehabilitation centres,
+ * community services, hospitals). Quebec CHSLD homes are always kept.
+ */
+const NOT_SENIOR_CARE =
+  /mental|addiction|psychiatr|community support|active living|hospital|\bcrjda\b|\bcrd\b|\bcrmda\b|crdited|crdp[mv]|rehabilitation|community health|^general$/;
+
 const clean = (v) => {
   const s = String(v ?? '').trim();
   return s === '..' || s === '...' || /^(nan|null|none)$/i.test(s) ? '' : s;
@@ -99,10 +108,15 @@ const rows = csvObjects(await download()).rows.map((r) => {
 console.log(`  ${rows.length} records in the file`);
 
 const byProvince = {};
-const stats = { total: rows.length, kept: 0, otherTypes: 0, noCoords: 0, noProvince: 0 };
+const stats = { total: rows.length, kept: 0, otherTypes: 0, notSeniorCare: 0, noCoords: 0, noProvince: 0 };
 for (const r of rows) {
   if (!/nursing|residential/i.test(r.odhf_facility_type ?? '')) {
     stats.otherTypes++;
+    continue;
+  }
+  const srcType = clean(r.source_facility_type).toLowerCase();
+  if (!/chsld/.test(srcType) && NOT_SENIOR_CARE.test(srcType)) {
+    stats.notSeniorCare++;
     continue;
   }
   const lat = Number(clean(r.latitude));
