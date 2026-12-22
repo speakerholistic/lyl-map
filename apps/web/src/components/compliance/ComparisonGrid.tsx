@@ -85,7 +85,7 @@ export default function ComparisonGrid({ allProperties, selectedState, selectedC
 
   const rows = [
     {
-      label: 'Monthly Cost',
+      label: 'Estimated Monthly Cost',
       render: (p: Property) => (
         <span className="text-xs font-semibold text-gray-900">
           ${p.monthlyFee.toLocaleString()}
@@ -108,16 +108,27 @@ export default function ComparisonGrid({ allProperties, selectedState, selectedC
         </span>
       ),
     },
-    { label: 'Fall Rate', render: (p: Property) => <ScoreBadge value={p.fallRate} invert /> },
+    {
+      label: 'Fall Rate',
+      render: (p: Property) =>
+        p.fallRate ? (
+          <ScoreBadge value={p.fallRate} invert />
+        ) : (
+          <span className="text-xs text-gray-500">Not reported</span>
+        ),
+    },
     {
       label: 'Back to Hospital Rate',
-      render: (p: Property) => (
+      render: (p: Property) =>
+        !p.rehospitalizationRate ? (
+          <span className="text-xs text-gray-500">Not reported</span>
+        ) : (
         <span
           className={`text-xs font-semibold ${p.rehospitalizationRate > 25 ? 'text-red-600' : p.rehospitalizationRate > 15 ? 'text-yellow-600' : 'text-green-600'}`}
         >
           {p.rehospitalizationRate}%
         </span>
-      ),
+        ),
     },
     {
       label: 'Monitoring Ready',
@@ -189,7 +200,7 @@ export default function ComparisonGrid({ allProperties, selectedState, selectedC
                       <p className="text-xs font-semibold text-gray-900 leading-tight">
                         {prop.name}
                       </p>
-                      <p className="text-xs text-gray-400 mt-0.5">
+                      <p className="text-xs text-gray-500 mt-0.5">
                         {prop.city}, {prop.state}
                       </p>
                       <span
@@ -204,7 +215,7 @@ export default function ComparisonGrid({ allProperties, selectedState, selectedC
                       className="flex-shrink-0 p-1 rounded hover:bg-gray-200 transition-colors"
                       aria-label={`Remove ${prop.name} from comparison`}
                     >
-                      <X size={12} className="text-gray-400" />
+                      <X size={12} className="text-gray-500" />
                     </button>
                   </div>
                 </div>
@@ -223,7 +234,7 @@ export default function ComparisonGrid({ allProperties, selectedState, selectedC
                   {showPicker && (
                     <div className="absolute top-full left-0 mt-1 w-64 bg-white border border-gray-200 rounded-xl shadow-lg z-10 overflow-hidden max-h-60 overflow-y-auto">
                       {available.length === 0 ? (
-                        <p className="px-3 py-3 text-xs text-gray-400 italic">
+                        <p className="px-3 py-3 text-xs text-gray-500 italic">
                           No more care homes available. Select a state to load more.
                         </p>
                       ) : (
@@ -238,7 +249,7 @@ export default function ComparisonGrid({ allProperties, selectedState, selectedC
                             />
                             <div>
                               <p className="text-xs font-medium text-gray-900">{prop.name}</p>
-                              <p className="text-xs text-gray-400">
+                              <p className="text-xs text-gray-500">
                                 {prop.city}, {prop.state}
                               </p>
                             </div>
@@ -262,7 +273,7 @@ export default function ComparisonGrid({ allProperties, selectedState, selectedC
               }}
             >
               <div className="px-4 py-3 flex items-center">
-                <span className="text-gray-400 mr-2 text-xs select-none">-</span>
+                <span className="text-gray-500 mr-2 text-xs select-none">-</span>
                 <span className="text-xs text-gray-600">{row.label}</span>
               </div>
               {selected.map((prop) => (
@@ -276,7 +287,7 @@ export default function ComparisonGrid({ allProperties, selectedState, selectedC
 
           {selected.length === 0 && (
             <div className="px-6 py-10 text-center">
-              <p className="text-sm text-gray-400">
+              <p className="text-sm text-gray-500">
                 {allProperties.length === 0
                   ? 'Select a state or city above to load care homes you can compare.'
                   : 'Use "Add Property" to start comparing care homes.'}

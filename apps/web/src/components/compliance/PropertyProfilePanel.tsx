@@ -188,7 +188,7 @@ export default function PropertyProfilePanel({ property, onClose }: Props) {
               <div key={i} className="bg-gray-50 rounded-lg px-3 py-2.5">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-xs font-medium text-gray-700">{rec.type}</span>
-                  <span className="text-xs text-gray-400">{rec.date}</span>
+                  <span className="text-xs text-gray-500">{rec.date}</span>
                 </div>
                 <p className="text-xs text-gray-600 leading-relaxed">{rec.findings}</p>
                 <span className="mt-1.5 inline-flex items-center bg-white border border-gray-200 rounded-full px-2 py-0.5 text-xs text-gray-600">
@@ -261,7 +261,9 @@ export default function PropertyProfilePanel({ property, onClose }: Props) {
                 <span className="text-xs text-gray-500" title={row.tip}>
                   {row.label}
                 </span>
-                <div className="flex items-center gap-1">
+                {/* Our saved data does not include these measures yet; never show a made-up zero. */}
+                {!row.value && <span className="text-xs text-gray-500">Not reported</span>}
+                <div className={`items-center gap-1 ${row.value ? 'flex' : 'hidden'}`}>
                   {row.value > row.warn ? (
                     <TrendingUp size={11} className="text-red-500" />
                   ) : row.value > row.warn * 0.6 ? (
@@ -334,7 +336,7 @@ export default function PropertyProfilePanel({ property, onClose }: Props) {
             <span className="leading-snug">{cta.text}</span>
             <ArrowRight size={14} className="flex-shrink-0 ml-2" />
           </a>
-          <p className="text-xs text-gray-400 mt-1.5 text-center">{cta.sub}</p>
+          <p className="text-xs text-gray-500 mt-1.5 text-center">{cta.sub}</p>
         </div>
       </div>
     </div>

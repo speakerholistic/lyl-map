@@ -1,7 +1,22 @@
 const path = require('node:path');
 
+/**
+ * STATIC_EXPORT=1 builds the map as plain files (the `out` folder) so it can
+ * be hosted without a server, for example on GitHub Pages. Everything the map
+ * shows is read from the saved files in public/data.
+ */
+const isStatic = process.env.STATIC_EXPORT === '1';
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  ...(isStatic
+    ? {
+        output: 'export',
+        images: { unoptimized: true },
+        ...(basePath ? { basePath } : {}),
+      }
+    : {}),
   devIndicators: false,
   typescript: {
     ignoreBuildErrors: true,
@@ -34,6 +49,7 @@ const nextConfig = {
     return config;
   },
   rewrites() {
+    if (isStatic) return [];
     return [
       {
         source: '/fontawesome/:path*',

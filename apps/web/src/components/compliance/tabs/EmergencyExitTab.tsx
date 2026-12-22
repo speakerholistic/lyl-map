@@ -1,5 +1,7 @@
 'use client';
 
+import { countCritical } from '@/lib/clientData';
+import { zipToState } from '@/lib/zipState';
 import { useState } from 'react';
 import { AlertTriangle, ArrowRight, Shield, Loader2 } from 'lucide-react';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
@@ -25,13 +27,9 @@ export default function EmergencyExitTab() {
     if (!location.trim()) return;
     setLoading(true);
     try {
-      const res = await fetch(
-        `/api/cms/search?q=${encodeURIComponent(location)}&status=critical&limit=10`
-      );
-      if (res.ok) {
-        const data = await res.json();
-        setViolationCount(data.total ?? 0);
-      }
+      // Zip code → state, then count from our saved monthly file (no server call)
+      const state = zipToState(location.replace(/\D/g, '').slice(0, 5));
+      setViolationCount(state ? await countCritical(state) : 0);
     } catch {
       setViolationCount(0);
     } finally {
@@ -118,11 +116,18 @@ export default function EmergencyExitTab() {
         <div className="bg-red-50 border border-red-200 rounded-xl p-4">
           <p className="text-xs font-semibold text-red-700 mb-2">⚠ Safety Alert — {location}</p>
           <p className="text-sm text-gray-700 leading-relaxed mb-4">
-            Care homes near your location have active safety violations on record.{' '}
-            {violationCount > 0 && <strong>{violationCount} care homes</strong>} are currently
-            flagged for problems including too few staff, slow response to residents, and improper
-            use of sedation. Placing a loved one in these care homes right now raises the risk of
-            harm and a return trip to the hospital.
+            {violationCount > 0 ? (
+              <>
+                In this state, <strong>{violationCount} skilled nursing homes</strong> currently
+                carry a serious-violations flag in federal records (a one-star rating or repeated
+                penalties). Check any home on the map above before you agree to a placement.
+              </>
+            ) : (
+              <>
+                Check any home you are offered on the map above before you agree to a placement.
+                Look for penalties, low star ratings and recent inspection findings.
+              </>
+            )}
           </p>
           <a
             href={SHOP_URL}
@@ -137,7 +142,7 @@ export default function EmergencyExitTab() {
       )}
 
       <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
-        <Shield size={13} className="text-gray-400" />
+        <Shield size={13} className="text-gray-500" />
         <span className="text-xs text-gray-500">
           Includes post-discharge and transition support tools
         </span>

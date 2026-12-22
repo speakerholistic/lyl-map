@@ -2,6 +2,14 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Larger text for older eyes. Sizes across the site are relative to this,
+ * so everything (text, buttons, spacing) grows together by 12.5%.
+ */
+html {
+  font-size: 112.5%;
+}
+
 :root {
   --background: hsl(0 0% 100%);
   --foreground: hsl(240 10% 3.9%);

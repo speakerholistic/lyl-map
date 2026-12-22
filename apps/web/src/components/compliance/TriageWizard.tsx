@@ -65,9 +65,9 @@ function ModuleCard({ mod, addressee, addresseeText, expanded, onToggle }: Modul
       >
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap mb-1">
-            <span className="text-[10px] font-bold text-gray-400 tracking-widest">{mod.id}</span>
+            <span className="text-xs font-bold text-gray-500 tracking-widest">{mod.id}</span>
             <span
-              className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full border ${URGENCY_STYLES[mod.urgency]}`}
+              className={`text-xs font-semibold px-1.5 py-0.5 rounded-full border ${URGENCY_STYLES[mod.urgency]}`}
             >
               {URGENCY_LABELS[mod.urgency]}
             </span>
@@ -77,7 +77,7 @@ function ModuleCard({ mod, addressee, addresseeText, expanded, onToggle }: Modul
             {mod.description}
           </p>
         </div>
-        <div className="flex-shrink-0 mt-1 text-gray-400">
+        <div className="flex-shrink-0 mt-1 text-gray-500">
           {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </div>
       </button>
@@ -89,7 +89,7 @@ function ModuleCard({ mod, addressee, addresseeText, expanded, onToggle }: Modul
           <div className="bg-white border border-blue-100 rounded-xl p-3.5 mt-3">
             <div className="flex items-center gap-1.5 mb-2">
               <Info size={12} className="text-blue-500" />
-              <p className="text-[10px] font-semibold text-blue-600 uppercase tracking-wide">
+              <p className="text-xs font-semibold text-blue-600 uppercase tracking-wide">
                 Script for {addresseeText.trim() || (ADDRESSEE_LABELS[addressee] ?? addressee)}
               </p>
             </div>
@@ -141,7 +141,7 @@ interface TriageWizardProps {
 function StateChip({ state }: { state?: string }) {
   if (!state) return null;
   return (
-    <span className="inline-flex items-center gap-1 self-start bg-blue-50 border border-blue-100 text-blue-700 rounded-full px-2.5 py-1 text-[10px] font-semibold">
+    <span className="inline-flex items-center gap-1 self-start bg-blue-50 border border-blue-100 text-blue-700 rounded-full px-2.5 py-1 text-xs font-semibold">
       <MapPin size={10} />
       State: {state}
     </span>
@@ -191,7 +191,7 @@ export default function TriageWizard({ onTabActivate, selectedState }: TriageWiz
       <div className="flex flex-col gap-2.5">
         <div className="mb-1">
           <StateChip state={selectedState} />
-          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 mt-1">
+          <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-1 mt-1">
             Step 1 of 3
           </p>
           <label htmlFor="triage-q1" className="block text-sm font-bold text-gray-900">
@@ -228,14 +228,14 @@ export default function TriageWizard({ onTabActivate, selectedState }: TriageWiz
         <div className="flex items-start gap-2 mb-1">
           <button
             onClick={() => setStep('q1')}
-            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 flex-shrink-0 mt-0.5"
+            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 flex-shrink-0 mt-0.5"
             aria-label="Back to step 1"
           >
             <ArrowLeft size={13} />
           </button>
           <div>
             <StateChip state={selectedState} />
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5 mt-1">
+            <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-0.5 mt-1">
               Step 2 of 3
             </p>
             <label htmlFor="triage-q2" className="block text-sm font-bold text-gray-900">
@@ -281,14 +281,14 @@ export default function TriageWizard({ onTabActivate, selectedState }: TriageWiz
       <div className="flex items-center gap-2">
         <button
           onClick={() => setStep('q2')}
-          className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 flex-shrink-0"
+          className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 flex-shrink-0"
           aria-label="Back to step 2"
         >
           <ArrowLeft size={13} />
         </button>
         <div>
           <StateChip state={selectedState} />
-          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5 mt-1">
+          <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-0.5 mt-1">
             Step 3 of 3
           </p>
           <h3 className="text-sm font-bold text-gray-900">
@@ -301,7 +301,7 @@ export default function TriageWizard({ onTabActivate, selectedState }: TriageWiz
       <div className="bg-white border border-gray-200 rounded-xl p-3">
         <label
           htmlFor="triage-q3"
-          className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5"
+          className="block text-xs font-bold text-gray-500 uppercase tracking-widest mb-1.5"
         >
           Who are you addressing this to?
         </label>
@@ -353,7 +353,7 @@ export default function TriageWizard({ onTabActivate, selectedState }: TriageWiz
       {/* Start over */}
       <button
         onClick={reset}
-        className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-600 transition-colors mx-auto"
+        className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-600 transition-colors mx-auto"
       >
         <RotateCcw size={11} />
         Start Over

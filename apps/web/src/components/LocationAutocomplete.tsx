@@ -315,7 +315,7 @@ function AutocompleteInput({
       {/* Input */}
       <div className="relative">
         {icon && (
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none">
             {icon}
           </span>
         )}
@@ -340,7 +340,7 @@ function AutocompleteInput({
             type="button"
             onClick={handleClear}
             aria-label="Clear search"
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-600 transition-colors"
           >
             <X size={12} />
           </button>
@@ -367,17 +367,17 @@ function AutocompleteInput({
                 i === activeIdx ? 'bg-blue-50' : 'hover:bg-gray-50'
               } ${i > 0 ? 'border-t border-gray-100' : ''}`}
             >
-              <MapPin size={13} className="text-gray-400 flex-shrink-0" />
+              <MapPin size={13} className="text-gray-500 flex-shrink-0" />
               <div className="min-w-0">
                 <p className="text-sm font-medium text-gray-900 truncate">{s.mainText}</p>
                 {s.secondaryText && (
-                  <p className="text-xs text-gray-400 truncate">{s.secondaryText}</p>
+                  <p className="text-xs text-gray-500 truncate">{s.secondaryText}</p>
                 )}
               </div>
             </button>
           ))}
           <div className="flex items-center justify-end px-3 py-1.5 border-t border-gray-100 bg-gray-50">
-            <span className="text-[10px] text-gray-400">powered by Google</span>
+            <span className="text-xs text-gray-500">powered by Google</span>
           </div>
         </div>
       )}

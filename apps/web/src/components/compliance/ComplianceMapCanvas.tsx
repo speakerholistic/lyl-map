@@ -189,7 +189,7 @@ function FacilityMarker({
             style={{
               minWidth: 160,
               fontFamily: 'system-ui,sans-serif',
-              fontSize: 12,
+              fontSize: 14,
               padding: '2px 0',
             }}
           >
@@ -249,7 +249,7 @@ function MedicalMarker({ provider }: { provider: MedicalProvider }) {
             style={{
               minWidth: 160,
               fontFamily: 'system-ui,sans-serif',
-              fontSize: 12,
+              fontSize: 14,
               padding: '2px 0',
             }}
           >
@@ -260,7 +260,7 @@ function MedicalMarker({ provider }: { provider: MedicalProvider }) {
             </p>
             <p style={{ margin: 0, fontWeight: 500, color: typeColor }}>{typeLabel}</p>
             {provider.nonprofit && (
-              <p style={{ margin: '2px 0 0', color: '#059669', fontSize: 11 }}>
+              <p style={{ margin: '2px 0 0', color: '#059669', fontSize: 13 }}>
                 Non-Profit Provider
               </p>
             )}
@@ -304,7 +304,7 @@ function MobilityMarker({ zone }: { zone: MobilityRiskZone }) {
             style={{
               minWidth: 160,
               fontFamily: 'system-ui,sans-serif',
-              fontSize: 12,
+              fontSize: 14,
               padding: '2px 0',
             }}
           >
@@ -352,7 +352,7 @@ function DensityMarker({ cluster }: { cluster: DensityCluster }) {
             style={{
               minWidth: 140,
               fontFamily: 'system-ui,sans-serif',
-              fontSize: 12,
+              fontSize: 14,
               padding: '2px 0',
             }}
           >
@@ -464,7 +464,7 @@ function StatInset({
     >
       <span
         style={{
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: 700,
           color: '#1e3a5f',
           letterSpacing: '0.05em',
@@ -473,19 +473,19 @@ function StatInset({
         {label}
       </span>
       {properties.length === 0 ? (
-        <span style={{ fontSize: 10, color: '#94a3b8' }}>No care homes</span>
+        <span style={{ fontSize: 12, color: '#94a3b8' }}>No care homes</span>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           {clean > 0 && (
-            <span style={{ fontSize: 10, color: '#16a34a', fontWeight: 600 }}>● {clean} Clean</span>
+            <span style={{ fontSize: 12, color: '#16a34a', fontWeight: 600 }}>● {clean} Clean</span>
           )}
           {warning > 0 && (
-            <span style={{ fontSize: 10, color: '#b45309', fontWeight: 600 }}>
+            <span style={{ fontSize: 12, color: '#b45309', fontWeight: 600 }}>
               ▲ {warning} Citation{warning !== 1 ? 's' : ''}
             </span>
           )}
           {critical > 0 && (
-            <span style={{ fontSize: 10, color: '#dc2626', fontWeight: 600 }}>
+            <span style={{ fontSize: 12, color: '#dc2626', fontWeight: 600 }}>
               ⬡ {critical} Critical
             </span>
           )}
@@ -497,7 +497,7 @@ function StatInset({
                 onClick={() => onPinClick(p)}
                 style={{
                   textAlign: 'left',
-                  fontSize: 9,
+                  fontSize: 12,
                   color: '#475569',
                   background: 'none',
                   border: 'none',
@@ -513,7 +513,7 @@ function StatInset({
               </button>
             ))}
             {properties.length > 4 && (
-              <span style={{ fontSize: 9, color: '#94a3b8' }}>+{properties.length - 4} more</span>
+              <span style={{ fontSize: 12, color: '#94a3b8' }}>+{properties.length - 4} more</span>
             )}
           </div>
         </div>
@@ -603,7 +603,7 @@ export default function ComplianceMapCanvas({
     gap: 6,
     padding: '7px 12px',
     borderRadius: 8,
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: 600,
     cursor: 'pointer',
     border: '1.5px solid',

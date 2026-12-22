@@ -12,6 +12,9 @@ on:
 
 permissions:
   contents: write
+  # needed to publish the refreshed site with GitHub Pages
+  pages: write
+  id-token: write
 
 concurrency:
   group: map-data-refresh
@@ -75,3 +78,10 @@ jobs:
             echo "::error::One or more sources failed. Last month's data for that layer is still live."
             exit 1
           fi
+
+  # Publish the refreshed data. Runs even if one source failed, because the
+  # other layers may still have new data (the failed layer keeps last month's).
+  publish:
+    needs: refresh
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/deploy-pages.yml
