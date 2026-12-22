@@ -69,3 +69,45 @@ export const STATE_CODES = Object.keys(STATE_BOUNDS).sort();
 export function isStateCode(value: string | null | undefined): value is string {
   return !!value && Object.prototype.hasOwnProperty.call(STATE_BOUNDS, value.toUpperCase());
 }
+
+/**
+ * Approximate bounding boxes for Canada's provinces and territories, used by
+ * the Canada layer. Kept separate from the US list above.
+ */
+export const PROVINCE_BOUNDS: Record<string, StateBounds> = {
+  AB: { south: 49.0, west: -120.0, north: 60.0, east: -110.0 },
+  BC: { south: 48.3, west: -139.06, north: 60.0, east: -114.03 },
+  MB: { south: 49.0, west: -102.0, north: 60.0, east: -88.9 },
+  NB: { south: 44.6, west: -69.06, north: 48.07, east: -63.77 },
+  NL: { south: 46.6, west: -67.8, north: 60.4, east: -52.6 },
+  NS: { south: 43.4, west: -66.4, north: 47.1, east: -59.7 },
+  NT: { south: 60.0, west: -136.5, north: 78.8, east: -102.0 },
+  NU: { south: 51.6, west: -120.7, north: 83.1, east: -61.0 },
+  ON: { south: 41.7, west: -95.2, north: 56.9, east: -74.3 },
+  PE: { south: 45.95, west: -64.42, north: 47.06, east: -61.97 },
+  QC: { south: 45.0, west: -79.8, north: 62.6, east: -57.1 },
+  SK: { south: 49.0, west: -110.0, north: 60.0, east: -101.4 },
+  YT: { south: 60.0, west: -141.0, north: 69.65, east: -123.8 },
+};
+
+export const PROVINCE_NAMES: Record<string, string> = {
+  AB: 'Alberta',
+  BC: 'British Columbia',
+  MB: 'Manitoba',
+  NB: 'New Brunswick',
+  NL: 'Newfoundland and Labrador',
+  NS: 'Nova Scotia',
+  NT: 'Northwest Territories',
+  NU: 'Nunavut',
+  ON: 'Ontario',
+  PE: 'Prince Edward Island',
+  QC: 'Quebec',
+  SK: 'Saskatchewan',
+  YT: 'Yukon',
+};
+
+export const PROVINCE_CODES = Object.keys(PROVINCE_BOUNDS).sort();
+
+export function isProvinceCode(value: string | null | undefined): value is string {
+  return !!value && Object.prototype.hasOwnProperty.call(PROVINCE_BOUNDS, value.toUpperCase());
+}

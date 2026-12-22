@@ -39,7 +39,7 @@ export interface Property {
   detail?: LayerDetail;
 }
 
-export type MapLayer = 'snf' | 'carehomes' | 'hospice';
+export type MapLayer = 'snf' | 'carehomes' | 'hospice' | 'canada';
 
 export interface MeasureScore {
   name: string;
@@ -67,6 +67,10 @@ export interface LayerDetail {
   quality?: MeasureScore[];
   survey?: MeasureScore[];
   certified?: string;
+  /** Canada: location only, no inspection rating is published in bulk */
+  unrated?: boolean;
+  provider?: string;
+  postal?: string;
   /** Official record link(s) shown as buttons */
   links?: { label: string; url: string }[];
 }

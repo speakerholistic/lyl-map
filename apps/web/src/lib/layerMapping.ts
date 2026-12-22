@@ -107,4 +107,56 @@ export function hospice(f: any, state: string): Property {
     },
   };
 }
+/**
+ * Where each province publishes its own long-term care inspection reports.
+ * Provinces and territories without a public reports page are left out.
+ */
+export const PROVINCE_REPORTS: Record<string, { label: string; url: string }> = {
+  AB: { label: 'Alberta Inspection and Visit Results', url: 'https://standardsandlicensing.alberta.ca/' },
+  BC: {
+    label: 'British Columbia Inspection Reports',
+    url: 'https://www2.gov.bc.ca/gov/content/health/accessing-health-care/finding-assisted-living-or-residential-care/residential-care-facilities/finding-a-residential-care-facility',
+  },
+  MB: { label: 'Manitoba Standards Review Reports', url: 'https://www.manitoba.ca/health/pchinfo.html' },
+  NB: {
+    label: 'New Brunswick Nursing Home Inspections',
+    url: 'https://www2.gnb.ca/content/gnb/en/departments/social_development/nursinghomes/content/inspection_nursing_homes.html',
+  },
+  NS: { label: 'Nova Scotia Inspection Reports', url: 'https://novascotia.ca/dhw/ccs/ltc-inspection-reports/' },
+  ON: { label: 'Ontario Inspection Reports', url: 'https://publicreporting.ltchomes.net/en-ca/Default.aspx' },
+  QC: {
+    label: 'Quebec Quality Evaluation Visit Reports (in French)',
+    url: 'https://www.quebec.ca/sante/systeme-et-services-de-sante/organisation-des-services/visites-evaluation-qualite-milieux-vie',
+  },
+  SK: {
+    label: 'Saskatchewan Special Care Home Inspections',
+    url: 'https://www.saskatchewan.ca/government/government-structure/ministries/health/other-reports/special-care-home-inspections',
+  },
+};
+
+/** Canada: location only. The status field is a placeholder and is never shown as a rating. */
+export function canadaHome(f: any, province: string): Property {
+  const report = PROVINCE_REPORTS[province];
+  return {
+    ...BASE,
+    id: `canada-${province}-${f.id}`,
+    name: f.name,
+    address: f.address ?? '',
+    city: f.city ?? '',
+    state: province,
+    lat: f.lat,
+    lng: f.lng,
+    status: 'clean',
+    operator: f.provider ?? '',
+    ownershipChain: f.provider ?? '',
+    layer: 'canada',
+    detail: {
+      facilityType: f.type || 'Nursing or residential care facility',
+      unrated: true,
+      provider: f.provider ?? '',
+      postal: f.postal ?? '',
+      links: report ? [{ label: `View ${report.label}`, url: report.url }] : [],
+    },
+  };
+}
 /* eslint-enable @typescript-eslint/no-explicit-any */

@@ -33,7 +33,15 @@ import MapLayerControls from '@/components/compliance/MapLayerControls';
 import LocationAutocomplete from '@/components/LocationAutocomplete';
 import TriageWizard from '@/components/compliance/TriageWizard';
 import type { FocusTarget } from '@/components/compliance/ComplianceMapCanvas';
-import { STATE_BOUNDS, STATE_CODES, isStateCode } from '@/data/stateBounds';
+import {
+  STATE_BOUNDS,
+  STATE_CODES,
+  isStateCode,
+  PROVINCE_BOUNDS,
+  PROVINCE_CODES,
+  PROVINCE_NAMES,
+  isProvinceCode,
+} from '@/data/stateBounds';
 
 const ComplianceMapCanvas = dynamic(() => import('@/components/compliance/ComplianceMapCanvas'), {
   ssr: false,
@@ -235,8 +243,8 @@ function TourModal({ onClose }: { onClose: () => void }) {
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-/** The three map layers. Each reads its own saved data, refreshed once a month. */
-const LAYER_ORDER: MapLayer[] = ['carehomes', 'snf', 'hospice'];
+/** The map layers. Each reads its own saved data, refreshed once a month. */
+const LAYER_ORDER: MapLayer[] = ['carehomes', 'snf', 'hospice', 'canada'];
 
 const LAYER_CONFIG: Record<
   MapLayer,
@@ -248,6 +256,10 @@ const LAYER_CONFIG: Record<
     /** green / yellow / red meaning for this layer */
     statusLabels: [string, string, string];
     statusLong: [string, string, string];
+    /** true when the layer has locations only and no rating (Canada) */
+    unrated?: boolean;
+    /** word used before the data date in the source line */
+    dateWord?: string;
   }
 > = {
   carehomes: {
@@ -282,7 +294,19 @@ const LAYER_CONFIG: Record<
       'Family rating 1 to 2 stars',
     ],
   },
+  canada: {
+    label: 'Canada',
+    noun: 'nursing and residential care homes',
+    source: 'Statistics Canada, Open Database of Healthcare Facilities',
+    pill: 'Statistics Canada',
+    statusLabels: ['Locations', '', ''],
+    statusLong: ['Location only', '', ''],
+    unrated: true,
+    dateWord: 'released',
+  },
 };
+
+const CANADA_VIEW: FocusTarget = { lat: 56.0, lng: -96.0, zoom: 4 };
 
 const STATUS_SHAPES: { value: ComplianceStatus; shape: string; color: string }[] = [
   { value: 'clean', shape: '●', color: 'text-green-600' },
@@ -295,7 +319,7 @@ const MAX_PINS = 2500;
 const STATUS_RANK: Record<ComplianceStatus, number> = { critical: 0, warning: 1, clean: 2 };
 
 function isMapLayer(v: string | null): v is MapLayer {
-  return v === 'carehomes' || v === 'snf' || v === 'hospice';
+  return v === 'carehomes' || v === 'snf' || v === 'hospice' || v === 'canada';
 }
 
 const US_STATES = STATE_CODES;
@@ -427,11 +451,21 @@ export default function MapPage() {
   // (picking a city from the suggestions selects its state).
   const canFetch = !!stateFilter;
   const layerCfg = LAYER_CONFIG[mapLayer];
-  const changeLayer = useCallback((next: MapLayer) => {
-    setMapLayer(next);
-    setSelectedProperty(null);
-    setStatusFilter('');
-  }, []);
+  const changeLayer = useCallback(
+    (next: MapLayer) => {
+      // Moving between the United States layers and Canada: the chosen state
+      // or province no longer applies, so start that choice again.
+      if ((next === 'canada') !== (mapLayer === 'canada')) {
+        setStateFilter('');
+        setCommittedCity('');
+        setSearchQuery('');
+      }
+      setMapLayer(next);
+      setSelectedProperty(null);
+      setStatusFilter('');
+    },
+    [mapLayer]
+  );
 
   // Show tour on first visit
   useEffect(() => {
@@ -446,9 +480,10 @@ export default function MapPage() {
   // ── Read ?state= on load to preselect the state ───────────────────────────
   useEffect(() => {
     const fromUrl = new URLSearchParams(window.location.search).get('state');
-    if (isStateCode(fromUrl)) setStateFilter(fromUrl.toUpperCase());
     const layerFromUrl = new URLSearchParams(window.location.search).get('layer');
     if (isMapLayer(layerFromUrl)) setMapLayer(layerFromUrl);
+    const validPlace = layerFromUrl === 'canada' ? isProvinceCode(fromUrl) : isStateCode(fromUrl);
+    if (fromUrl && validPlace) setStateFilter(fromUrl.toUpperCase());
     setUrlLoaded(true);
   }, []);
 
@@ -472,7 +507,8 @@ export default function MapPage() {
   // ── Fit the map to the selected state; "All states" returns to the US view ─
   useEffect(() => {
     if (!urlLoaded) return;
-    const b = stateFilter ? STATE_BOUNDS[stateFilter] : undefined;
+    const isCanada = mapLayer === 'canada';
+    const b = stateFilter ? (isCanada ? PROVINCE_BOUNDS : STATE_BOUNDS)[stateFilter] : undefined;
     if (b) {
       setFocusTarget({
         lat: (b.south + b.north) / 2,
@@ -481,9 +517,9 @@ export default function MapPage() {
         bounds: b,
       });
     } else {
-      setFocusTarget({ ...US_VIEW });
+      setFocusTarget(isCanada ? { ...CANADA_VIEW } : { ...US_VIEW });
     }
-  }, [stateFilter, urlLoaded]);
+  }, [stateFilter, mapLayer, urlLoaded]);
 
   const closeTour = useCallback(() => {
     setShowTour(false);
@@ -597,12 +633,24 @@ export default function MapPage() {
   const hasCmsData = dataSource === 'cms' || dataSource === 'snapshot' || dataSource === 'db';
   const dataDateLabel = formatDataDate(fetchResult?.dataDate);
   // Every layer is served from our saved copy, refreshed once a month
-  const sourceLabel = `${layerCfg.source}${dataDateLabel ? `, updated ${dataDateLabel}` : ''}`;
+  const sourceLabel = `${layerCfg.source}${dataDateLabel ? `, ${layerCfg.dateWord ?? 'updated'} ${dataDateLabel}` : ''}`;
   const layerNote = canFetch && !isLoading && !loadError ? fetchResult?.note : undefined;
-  const legendItems = STATUS_SHAPES.map((s, i) => ({ ...s, label: layerCfg.statusLong[i] }));
+  const legendItems = layerCfg.unrated
+    ? [
+        {
+          value: 'clean' as ComplianceStatus,
+          shape: '●',
+          color: 'text-blue-600',
+          label:
+            'Location only. Canada has no national inspection rating. Open a pin for the province inspection reports.',
+        },
+      ]
+    : STATUS_SHAPES.map((s, i) => ({ ...s, label: layerCfg.statusLong[i] }));
   const statusFilters: { value: '' | ComplianceStatus; label: string }[] = [
     { value: '', label: 'All' },
-    ...STATUS_SHAPES.map((s, i) => ({ value: s.value, label: `${s.shape} ${layerCfg.statusLabels[i]}` })),
+    ...(layerCfg.unrated
+      ? []
+      : STATUS_SHAPES.map((s, i) => ({ value: s.value, label: `${s.shape} ${layerCfg.statusLabels[i]}` }))),
   ];
 
   const filteredProperties = allProperties.filter((prop) => {
@@ -780,7 +828,7 @@ export default function MapPage() {
                 setStateFilter(e.target.value);
                 setCommittedCity('');
               }}
-              aria-label="Filter by state"
+              aria-label={mapLayer === 'canada' ? 'Filter by province or territory' : 'Filter by state'}
               style={
                 !hasUserInput
                   ? {
@@ -793,12 +841,25 @@ export default function MapPage() {
               }
               className="py-2 pl-2.5 pr-6 text-xs text-gray-700 bg-gray-50 border border-gray-200 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer"
             >
-              <option value="">{stateFilter ? 'All states' : 'State ▾'}</option>
-              {US_STATES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
+              {mapLayer === 'canada' ? (
+                <>
+                  <option value="">{stateFilter ? 'All provinces' : 'Province ▾'}</option>
+                  {PROVINCE_CODES.map((s) => (
+                    <option key={s} value={s}>
+                      {PROVINCE_NAMES[s]}
+                    </option>
+                  ))}
+                </>
+              ) : (
+                <>
+                  <option value="">{stateFilter ? 'All states' : 'State ▾'}</option>
+                  {US_STATES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </>
+              )}
             </select>
           </div>
 
@@ -825,7 +886,7 @@ export default function MapPage() {
             role="group"
             aria-label="Filter by compliance status"
           >
-            {statusFilters.map((f) => (
+            {!layerCfg.unrated && statusFilters.map((f) => (
               <button
                 key={f.value}
                 onClick={() => setStatusFilter(f.value)}
@@ -850,7 +911,7 @@ export default function MapPage() {
             )}
             {!canFetch && (
               <span className="text-xs text-gray-400 italic whitespace-nowrap hidden sm:block">
-                Select a state or city
+                {mapLayer === 'canada' ? 'Select a province' : 'Select a state or city'}
               </span>
             )}
             {hasUserInput && hasCmsData && (
@@ -1044,7 +1105,15 @@ export default function MapPage() {
         />
 
         {/* Stats badge */}
-        {hasUserInput && (
+        {hasUserInput && layerCfg.unrated && (
+          <div className="absolute bottom-3 left-3 bg-white/95 backdrop-blur border border-gray-200 rounded-xl px-3 py-2 z-10 shadow-sm text-center">
+            <span className="text-sm font-semibold text-blue-600">
+              {matchedProperties.length.toLocaleString()}
+            </span>
+            <p className="text-[10px] text-gray-400">Locations, not rated</p>
+          </div>
+        )}
+        {hasUserInput && !layerCfg.unrated && (
           <div className="absolute bottom-3 left-3 bg-white/95 backdrop-blur border border-gray-200 rounded-xl px-3 py-2 flex items-center gap-3 z-10 shadow-sm">
             <div className="text-center">
               <span className="text-sm font-semibold text-green-600">{cleanCount}</span>

@@ -47,7 +47,10 @@ function Measures({ title, items, empty }: { title: string; items: MeasureScore[
 export default function LayerProfilePanel({ property, onClose }: Props) {
   const d = property.detail ?? {};
   const isHospice = property.layer === 'hospice';
-  const statusLabel = isHospice
+  const isCanada = property.layer === 'canada';
+  const statusLabel = isCanada
+    ? 'Location only, not rated'
+    : isHospice
     ? d.stars
       ? `Family rating: ${d.stars} of 5 stars`
       : 'Family rating not yet available'
@@ -66,16 +69,20 @@ export default function LayerProfilePanel({ property, onClose }: Props) {
           </p>
           <h2 className="text-base font-semibold text-gray-900 leading-tight">{property.name}</h2>
           <p className="text-xs text-gray-500 mt-0.5">
-            {property.address}, {property.city}, {property.state}
+            {[property.address, property.city, property.state, d.postal].filter(Boolean).join(', ')}
           </p>
           {d.phone && <p className="text-xs text-gray-500 mt-0.5">{d.phone}</p>}
           <span
-            className={`mt-2 inline-flex items-center gap-1.5 border rounded-full px-3 py-1 text-xs ${PILL[property.status]}`}
+            className={`mt-2 inline-flex items-center gap-1.5 border rounded-full px-3 py-1 text-xs ${
+              isCanada ? 'bg-blue-50 border-blue-200 text-blue-700' : PILL[property.status]
+            }`}
           >
             {isHospice ? (
               <Star size={11} aria-hidden="true" />
             ) : (
-              <span className={`w-1.5 h-1.5 rounded-full ${DOT[property.status]}`} />
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${isCanada ? 'bg-blue-500' : DOT[property.status]}`}
+              />
             )}
             {statusLabel}
           </span>
@@ -90,7 +97,24 @@ export default function LayerProfilePanel({ property, onClose }: Props) {
       </div>
 
       <div className="flex-1 overflow-y-auto">
-        {!isHospice && (
+        {isCanada && (
+          <section className="px-5 py-4 border-b border-gray-100">
+            <h3 className="text-sm font-semibold text-gray-900 mb-2">About this listing</h3>
+            <dl>
+              {d.facilityType && <Row label="Type" value={d.facilityType} />}
+              {d.provider && <Row label="Listed by" value={d.provider} />}
+            </dl>
+            <p className="text-xs text-gray-600 mt-3 leading-relaxed">
+              This pin shows where the home is. It is not a rating. Canada does not publish one
+              national inspection record, so each province reports on its own homes.{' '}
+              {(d.links ?? []).length > 0
+                ? 'Use the button below to look this home up in the official provincial reports.'
+                : 'This province or territory does not post inspection reports in one public place. Ask the home for its most recent inspection report.'}
+            </p>
+          </section>
+        )}
+
+        {!isHospice && !isCanada && (
           <>
             <section className="px-5 py-4 border-b border-gray-100">
               <h3 className="text-sm font-semibold text-gray-900 mb-2">License</h3>
@@ -163,10 +187,12 @@ export default function LayerProfilePanel({ property, onClose }: Props) {
         )}
 
         <p className="px-5 py-4 text-[11px] text-gray-400 leading-relaxed">
-          {isHospice
+          {isCanada
+            ? 'Source: Statistics Canada, Open Database of Healthcare Facilities, under the Open Government Licence - Canada. This list was released in August 2020, so newer homes may be missing and some listed homes may have closed or changed names.'
+            : isHospice
             ? 'Source: Centers for Medicare & Medicaid Services Hospice Provider Data and the CAHPS Hospice Survey. The star color reflects family survey ratings only. It is not a record of violations.'
             : 'Source: California Department of Social Services, Community Care Licensing Division.'}{' '}
-          Our copy of this data is refreshed once a month.
+          {!isCanada && 'Our copy of this data is refreshed once a month.'}
         </p>
       </div>
     </div>
