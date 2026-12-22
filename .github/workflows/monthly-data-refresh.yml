@@ -1,0 +1,69 @@
+# Pulls the map's data from the government sources once a month and saves it
+# into this repository (apps/web/public/data). The live map only ever reads
+# these saved files: visitors never trigger a call to an outside data source.
+name: Monthly map data refresh
+
+on:
+  schedule:
+    - cron: '17 9 1 * *' # 1st of every month, 09:17 UTC
+  workflow_dispatch: # "Run workflow" button for a manual refresh
+
+permissions:
+  contents: write
+
+concurrency:
+  group: map-data-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # Each source is independent: if one is down, last month's copy of that
+      # layer stays in place and the others still update.
+      - name: Skilled nursing (Centers for Medicare & Medicaid Services)
+        id: snf
+        continue-on-error: true
+        run: node scripts/refresh-cms.mjs
+
+      - name: California care homes (Department of Social Services)
+        id: carehomes
+        continue-on-error: true
+        run: node scripts/refresh-carehomes.mjs
+
+      - name: Hospice (Medicare + California Department of Public Health)
+        id: hospice
+        continue-on-error: true
+        run: node scripts/refresh-hospice.mjs
+
+      - name: Save refreshed data
+        run: |
+          git config user.name "lyl-map-data-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add public/data
+          if git diff --cached --quiet; then
+            echo "No data changes this month."
+          else
+            git commit -m "Monthly map data refresh ($(date -u +%Y-%m-%d))"
+            git push
+          fi
+
+      - name: Report
+        if: always()
+        run: |
+          echo "Skilled nursing: ${{ steps.snf.outcome }}"
+          echo "Care homes:      ${{ steps.carehomes.outcome }}"
+          echo "Hospice:         ${{ steps.hospice.outcome }}"
+          if [ "${{ steps.snf.outcome }}" != "success" ] || [ "${{ steps.carehomes.outcome }}" != "success" ] || [ "${{ steps.hospice.outcome }}" != "success" ]; then
+            echo "::error::One or more sources failed. Last month's data for that layer is still live."
+            exit 1
+          fi
