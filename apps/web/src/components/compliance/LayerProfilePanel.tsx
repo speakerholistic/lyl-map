@@ -103,6 +103,8 @@ export default function LayerProfilePanel({ property, onClose }: Props) {
             <dl>
               {d.facilityType && <Row label="Type" value={d.facilityType} />}
               {d.provider && <Row label="Listed by" value={d.provider} />}
+              {d.capacity ? <Row label="Beds" value={d.capacity} /> : null}
+              {d.licenseStatus && <Row label="Licence status" value={d.licenseStatus} />}
             </dl>
             <p className="text-xs text-gray-600 mt-3 leading-relaxed">
               This pin shows where the home is. It is not a rating. Canada does not publish one
@@ -188,7 +190,7 @@ export default function LayerProfilePanel({ property, onClose }: Props) {
 
         <p className="px-5 py-4 text-[11px] text-gray-400 leading-relaxed">
           {isCanada
-            ? 'Source: Statistics Canada, Open Database of Healthcare Facilities, under the Open Government Licence - Canada. This list was released in August 2020, so newer homes may be missing and some listed homes may have closed or changed names.'
+            ? d.sourceNote ?? 'Source: Statistics Canada, Open Database of Healthcare Facilities, under the Open Government Licence - Canada. This list was released in August 2020, so newer homes may be missing and some listed homes may have closed or changed names.'
             : isHospice
             ? 'Source: Centers for Medicare & Medicaid Services Hospice Provider Data and the CAHPS Hospice Survey. The star color reflects family survey ratings only. It is not a record of violations.'
             : 'Source: California Department of Social Services, Community Care Licensing Division.'}{' '}
