@@ -162,6 +162,13 @@ export function canadaHome(f: any, province: string): Property {
       unrated: true,
       provider: f.provider ?? '',
       postal: f.postal ?? '',
+      phone: f.phone || undefined,
+      capacity: typeof f.beds === 'number' ? f.beds : undefined,
+      licenseStatus: f.licence || undefined,
+      sourceNote:
+        f.src === 'mb'
+          ? 'Source: Manitoba Health, Licensed Personal Care Homes. Our copy of this list is refreshed once a month.'
+          : undefined,
       links: report ? [{ label: `View ${report.label}`, url: report.url }] : [],
     },
   };
