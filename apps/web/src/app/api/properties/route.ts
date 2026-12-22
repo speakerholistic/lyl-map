@@ -60,12 +60,15 @@ export async function GET(request: Request) {
         ...(data.available ? {} : { note: 'No saved data for this state yet.' }),
       },
       {
-        headers: {
-          'Cache-Control': 'public, max-age=0, must-revalidate',
-          // The data only changes monthly; let the CDN answer repeat requests.
-          'Netlify-CDN-Cache-Control': 'public, s-maxage=21600',
-          'Netlify-Vary': 'query=state|layer',
-        },
+        headers: data.available
+          ? {
+              'Cache-Control': 'public, max-age=0, must-revalidate',
+              // The data only changes monthly; let the CDN answer repeat requests.
+              'Netlify-CDN-Cache-Control': 'public, s-maxage=21600',
+              'Netlify-Vary': 'query=state|layer',
+            }
+          : // Never cache an empty answer, or it would hide data that arrives later.
+            { 'Cache-Control': 'no-store' },
       }
     );
   } catch (e) {
