@@ -65,20 +65,20 @@ const TOUR_STEPS = [
   {
     icon: <Map size={28} className="text-blue-600" />,
     title: 'Welcome to LYL Map',
-    body: "This tool shows you the real safety record of every nursing home and care home in the US — pulled directly from the federal government's database. Let's walk through how to use it in 5 easy steps.",
+    body: "This tool shows you the official record of skilled nursing homes and hospices across the United States and care homes in California, plus care home locations in Canada, all from government data. Let's walk through how to use it in 5 easy steps.",
     highlight: null,
   },
   {
     icon: <Filter size={28} className="text-blue-600" />,
     title: 'Step 1 — Pick a State',
-    body: 'To load care homes, you MUST first select a state from the dropdown menu. Look for the "State" dropdown in the far upper-right corner of the search bar — tap it and choose your state. You can also type a city name in the search box on the left.',
+    body: 'First pick the type of care at the top: Care Homes, Skilled Nursing, Hospice or Canada. Then you MUST select a state (or a province for Canada) from the dropdown in the far upper-right corner of the search bar. You can also type a city name in the search box on the left.',
     highlight: 'filter-bar',
     showArrow: true,
   },
   {
     icon: <MousePointerClick size={28} className="text-blue-600" />,
     title: 'Step 2 — Click a Pin',
-    body: 'Each pin on the map is a care home. Green circles = No problems found. Yellow triangles = Some violations. Red hexagons = Serious, ongoing violations. Click any pin to see the full safety report.',
+    body: 'Each pin on the map is a home or provider. Green circles = No problems found, or a high rating. Yellow triangles = Some citations, or a middle rating. Red hexagons = Serious violations, or a low rating. Blue circles in Canada show location only. Click any pin to see the full record.',
     highlight: 'map',
   },
   {
@@ -331,6 +331,8 @@ interface FetchResult {
   properties: Property[];
   /** CMS processing date of the data (YYYY-MM-DD) */
   dataDate?: string;
+  /** set when the saved file names its own source */
+  sourceName?: string;
   note?: string;
   error?: string;
 }
@@ -633,7 +635,9 @@ export default function MapPage() {
   const hasCmsData = dataSource === 'cms' || dataSource === 'snapshot' || dataSource === 'db';
   const dataDateLabel = formatDataDate(fetchResult?.dataDate);
   // Every layer is served from our saved copy, refreshed once a month
-  const sourceLabel = `${layerCfg.source}${dataDateLabel ? `, ${layerCfg.dateWord ?? 'updated'} ${dataDateLabel}` : ''}`;
+  const sourceLabel = fetchResult?.sourceName
+    ? `${fetchResult.sourceName}${dataDateLabel ? `, updated ${dataDateLabel}` : ''}`
+    : `${layerCfg.source}${dataDateLabel ? `, ${layerCfg.dateWord ?? 'updated'} ${dataDateLabel}` : ''}`;
   const layerNote = canFetch && !isLoading && !loadError ? fetchResult?.note : undefined;
   const legendItems = layerCfg.unrated
     ? [

@@ -23,6 +23,8 @@ export function parseLayer(v: string | null | undefined): MapLayer {
 export interface LayerStateData {
   properties: Property[];
   dataDate?: string;
+  /** set when a file names its own source (for example a provincial list) */
+  source?: string;
   /** false when this layer has no saved data for the state */
   available: boolean;
 }
@@ -36,12 +38,12 @@ async function loadFile(layer: 'carehomes' | 'hospice' | 'canada', state: string
   const res = await fetch(`${origin}/data/${layer}/${state}.json`, { signal: AbortSignal.timeout(15000) });
   if (res.status === 404) return { properties: [], available: false };
   if (!res.ok) throw new Error(`Saved ${layer} data ${res.status}`);
-  const json = (await res.json()) as { dataDate?: string; facilities?: unknown[] };
+  const json = (await res.json()) as { dataDate?: string; source?: string; facilities?: unknown[] };
   const list = Array.isArray(json.facilities) ? json.facilities : [];
   const properties = list.map((f) =>
     layer === 'carehomes' ? careHome(f) : layer === 'canada' ? canadaHome(f, state) : hospice(f, state)
   );
-  return { properties, dataDate: json.dataDate ?? undefined, available: true };
+  return { properties, dataDate: json.dataDate ?? undefined, source: json.source, available: true };
 }
 
 /** Saved records for one layer and state. Never calls an outside data source. */

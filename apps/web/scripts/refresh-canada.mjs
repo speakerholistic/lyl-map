@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { HEADERS, csvObjects, writeJson } from './lib/util.mjs';
+import { HEADERS, csvObjects, getJson, today, writeJson } from './lib/util.mjs';
 
 const ZIP_URL =
   process.env.ODHF_URL ?? 'https://www150.statcan.gc.ca/n1/en/pub/13-26-0001/2020001/ODHF_v1.1.zip';
@@ -149,6 +149,45 @@ for (const r of rows) {
 if (stats.kept < MIN_RECORDS)
   throw new Error(`Only ${stats.kept} Canadian facilities produced — refusing to overwrite existing data`);
 
+// Manitoba: Statistics Canada lists only a handful of homes, so use the
+// province's own list of licensed personal care homes instead. If that
+// download fails, the Statistics Canada records for Manitoba are kept.
+const MB_URL =
+  process.env.MB_URL ??
+  'https://services.arcgis.com/mMUesHYPkXjaFGfS/arcgis/rest/services/Manitoba_Licensed_Personal_Care_Homes/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson';
+const provinceSource = {};
+try {
+  const gj = await getJson(MB_URL);
+  const mb = (gj.features ?? [])
+    .map((ft) => {
+      const p = ft.properties ?? {};
+      const [lng, lat] = ft.geometry?.coordinates ?? [p.Longitude, p.Latitude];
+      return {
+        id: `mb-${clean(p.Facility_Key) || p.ObjectId}`,
+        name: clean(p.Facility),
+        type: 'personal care home',
+        provider: clean(p.Owner_Operator),
+        address: clean(p.Address),
+        city: clean(p.Community),
+        postal: clean(p.Postal_Code),
+        phone: clean(p.Phone_Number),
+        beds: Number(p.Beds) || undefined,
+        licence: clean(p.Status_of_Licence),
+        lat: Math.round(Number(lat) * 1e5) / 1e5,
+        lng: Math.round(Number(lng) * 1e5) / 1e5,
+        src: 'mb',
+      };
+    })
+    .filter((f) => f.name && f.lat >= 48 && f.lat <= 61 && f.lng >= -103 && f.lng <= -88);
+  if (mb.length < 50) throw new Error(`only ${mb.length} Manitoba homes returned`);
+  stats.kept += mb.length - (byProvince.MB?.length ?? 0);
+  byProvince.MB = mb;
+  provinceSource.MB = 'Manitoba Health, Licensed Personal Care Homes';
+  console.log(`  Manitoba: ${mb.length} licensed personal care homes from the province`);
+} catch (err) {
+  console.warn(`  Manitoba provincial list not used: ${err.message}`);
+}
+
 const provinces = {};
 for (const [prov, list] of Object.entries(byProvince)) {
   list.sort((a, b) => a.name.localeCompare(b.name));
@@ -156,7 +195,8 @@ for (const [prov, list] of Object.entries(byProvince)) {
   await writeJson(`canada/${prov}.json`, {
     state: prov,
     layer: 'canada',
-    dataDate: SOURCE_DATE,
+    dataDate: provinceSource[prov] ? today() : SOURCE_DATE,
+    ...(provinceSource[prov] ? { source: provinceSource[prov] } : {}),
     facilities: list,
   });
 }
