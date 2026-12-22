@@ -24,6 +24,7 @@ import { useQuery } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
 import type { Property, ComplianceStatus, MapLayer } from '@/data/mockProperties';
 import type { LayerId, LayerData } from '@/data/layerTypes';
+import { careHome } from '@/lib/layerMapping';
 import UrgencyBanner from '@/components/compliance/UrgencyBanner';
 import PropertyProfilePanel from '@/components/compliance/PropertyProfilePanel';
 import ComparisonGrid from '@/components/compliance/ComparisonGrid';
@@ -324,8 +325,24 @@ function formatDataDate(d?: string): string | null {
 const LOAD_ERROR_MESSAGE =
   'We could not load this data right now. Please try again in a few minutes.';
 
+/**
+ * California has well over 10,000 licensed care homes. That is too large to
+ * pass through the API, so this layer reads our saved file straight from the
+ * site's own static storage (still no outside data source).
+ */
+async function fetchCareHomes(): Promise<FetchResult> {
+  const res = await fetch('/data/carehomes/CA.json');
+  if (res.status === 404)
+    return { source: 'none', layer: 'carehomes', properties: [], note: 'No saved data for this state yet.' };
+  if (!res.ok) throw new Error(`care homes ${res.status}`);
+  const json = (await res.json()) as { dataDate?: string; facilities?: unknown[] };
+  const properties = (json.facilities ?? []).map((f) => careHome(f));
+  return { source: 'snapshot', layer: 'carehomes', properties, dataDate: json.dataDate };
+}
+
 async function fetchProperties(state: string, layer: MapLayer): Promise<FetchResult> {
   try {
+    if (layer === 'carehomes' && state === 'CA') return await fetchCareHomes();
     const params = new URLSearchParams();
     if (state) params.set('state', state);
     params.set('layer', layer);
