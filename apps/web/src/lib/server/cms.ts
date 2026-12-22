@@ -232,7 +232,7 @@ interface SnapshotFile {
   rows: unknown[][];
 }
 
-async function loadSnapshot(state: string, origin: string): Promise<CMSStateData> {
+export async function loadSnapshot(state: string, origin: string): Promise<CMSStateData> {
   const res = await fetch(`${origin}/data/cms/${state}.json`, {
     signal: AbortSignal.timeout(10000),
   });
@@ -250,6 +250,16 @@ async function loadSnapshot(state: string, origin: string): Promise<CMSStateData
 
 async function loadState(state: string, origin?: string): Promise<CMSStateData> {
   const errors: string[] = [];
+  // Saved monthly copy first: visitor requests must not pull from the federal
+  // site. Live access below is only a last resort if the saved copy is missing.
+  if (origin) {
+    try {
+      const snap = await loadSnapshot(state, origin);
+      if (snap.properties.length > 0) return snap;
+    } catch (e) {
+      errors.push(`saved copy: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
   const attempts: [string, PageFetcher][] = [['direct', directPage]];
   if (origin) attempts.push(['edge proxy', proxyPage(origin)]);
 

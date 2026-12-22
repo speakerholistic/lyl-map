@@ -3,6 +3,7 @@
 import { X, ArrowRight, TrendingDown, TrendingUp, Minus } from 'lucide-react';
 import type { Property } from '@/data/mockProperties';
 import { KAJABI_URLS } from '@/lib/kajabi';
+import LayerProfilePanel from '@/components/compliance/LayerProfilePanel';
 
 interface Props {
   property: Property;
@@ -54,6 +55,10 @@ const statusConfig = {
 };
 
 export default function PropertyProfilePanel({ property, onClose }: Props) {
+  // Care Homes and Hospice have their own fields and official record links
+  if (property.layer === 'carehomes' || property.layer === 'hospice')
+    return <LayerProfilePanel property={property} onClose={onClose} />;
+
   const sc = statusConfig[property.status];
 
   const cta =

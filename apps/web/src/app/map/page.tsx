@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
-import type { Property, ComplianceStatus } from '@/data/mockProperties';
+import type { Property, ComplianceStatus, MapLayer } from '@/data/mockProperties';
 import type { LayerId, LayerData } from '@/data/layerTypes';
 import UrgencyBanner from '@/components/compliance/UrgencyBanner';
 import PropertyProfilePanel from '@/components/compliance/PropertyProfilePanel';
@@ -234,24 +234,75 @@ function TourModal({ onClose }: { onClose: () => void }) {
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-const legendItems = [
-  { shape: '●', color: 'text-green-600', label: 'Clean' },
-  { shape: '▲', color: 'text-yellow-500', label: 'Citations' },
-  { shape: '⬡', color: 'text-red-600', label: 'Violations' },
+/** The three map layers. Each reads its own saved data, refreshed once a month. */
+const LAYER_ORDER: MapLayer[] = ['carehomes', 'snf', 'hospice'];
+
+const LAYER_CONFIG: Record<
+  MapLayer,
+  {
+    label: string;
+    noun: string;
+    source: string;
+    pill: string;
+    /** green / yellow / red meaning for this layer */
+    statusLabels: [string, string, string];
+    statusLong: [string, string, string];
+  }
+> = {
+  carehomes: {
+    label: 'Care Homes',
+    noun: 'care homes',
+    source: 'California Department of Social Services, Community Care Licensing',
+    pill: 'State',
+    statusLabels: ['No citations', 'Citations', 'License action'],
+    statusLong: [
+      'Licensed, no citations or substantiated complaints on file',
+      'Citations or substantiated complaints on file',
+      'On probation, suspended or revocation pending',
+    ],
+  },
+  snf: {
+    label: 'Skilled Nursing',
+    noun: 'skilled nursing homes',
+    source: 'Centers for Medicare & Medicaid Services federal data',
+    pill: 'Medicare',
+    statusLabels: ['Clean', 'Citations', 'Violations'],
+    statusLong: ['Clean', 'Citations', 'Violations'],
+  },
+  hospice: {
+    label: 'Hospice',
+    noun: 'hospices',
+    source: 'Centers for Medicare & Medicaid Services hospice quality data',
+    pill: 'Medicare',
+    statusLabels: ['4 to 5 stars', '3 stars or not rated', '1 to 2 stars'],
+    statusLong: [
+      'Family rating 4 to 5 stars',
+      'Family rating 3 stars, or not yet rated',
+      'Family rating 1 to 2 stars',
+    ],
+  },
+};
+
+const STATUS_SHAPES: { value: ComplianceStatus; shape: string; color: string }[] = [
+  { value: 'clean', shape: '●', color: 'text-green-600' },
+  { value: 'warning', shape: '▲', color: 'text-yellow-500' },
+  { value: 'critical', shape: '⬡', color: 'text-red-600' },
 ];
 
-const STATUS_FILTERS: { value: '' | ComplianceStatus; label: string }[] = [
-  { value: '', label: 'All' },
-  { value: 'clean', label: '● Clean' },
-  { value: 'warning', label: '▲ Citations' },
-  { value: 'critical', label: '⬡ Violations' },
-];
+/** The map draws one marker per record; keep very large layers responsive. */
+const MAX_PINS = 2500;
+const STATUS_RANK: Record<ComplianceStatus, number> = { critical: 0, warning: 1, clean: 2 };
+
+function isMapLayer(v: string | null): v is MapLayer {
+  return v === 'carehomes' || v === 'snf' || v === 'hospice';
+}
 
 const US_STATES = STATE_CODES;
 
 interface FetchResult {
   /** cms = live CMS API, snapshot = static copy of CMS data, db = saved copy, none = nothing loaded */
   source: 'cms' | 'snapshot' | 'db' | 'none' | 'mock';
+  layer?: MapLayer;
   properties: Property[];
   /** CMS processing date of the data (YYYY-MM-DD) */
   dataDate?: string;
@@ -271,14 +322,13 @@ function formatDataDate(d?: string): string | null {
 }
 
 const LOAD_ERROR_MESSAGE =
-  'We could not load care home data right now. Please try again in a few minutes.';
+  'We could not load this data right now. Please try again in a few minutes.';
 
-async function fetchProperties(state: string, city?: string): Promise<FetchResult> {
+async function fetchProperties(state: string, layer: MapLayer): Promise<FetchResult> {
   try {
     const params = new URLSearchParams();
     if (state) params.set('state', state);
-    // Pass city to API for server-side filtering when no state is specified
-    if (city && !state) params.set('city', city);
+    params.set('layer', layer);
     const res = await fetch(`/api/properties?${params.toString()}`);
     const json = (await res.json().catch(() => null)) as FetchResult | null;
     if (!res.ok || !json || json.error || !Array.isArray(json.properties)) {
@@ -345,6 +395,8 @@ export default function MapPage() {
   const [committedCity, setCommittedCity] = useState('');
   const [stateFilter, setStateFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<'' | ComplianceStatus>('');
+  // Which dataset the pins come from: Care Homes, Skilled Nursing or Hospice
+  const [mapLayer, setMapLayer] = useState<MapLayer>('snf');
   const [activeLayers, setActiveLayers] = useState<Set<LayerId>>(new Set());
   const [showTour, setShowTour] = useState(false);
   // Tracks where the map should auto-fly (state center or city centroid)
@@ -354,8 +406,15 @@ export default function MapPage() {
   const [urlLoaded, setUrlLoaded] = useState(false);
 
   const hasUserInput = !!(stateFilter || committedCity || searchQuery.trim());
-  // Only hit the API once the user has chosen a state or committed a city pick
-  const canFetch = !!(stateFilter || committedCity);
+  // Saved data is stored per state, so records load once a state is chosen
+  // (picking a city from the suggestions selects its state).
+  const canFetch = !!stateFilter;
+  const layerCfg = LAYER_CONFIG[mapLayer];
+  const changeLayer = useCallback((next: MapLayer) => {
+    setMapLayer(next);
+    setSelectedProperty(null);
+    setStatusFilter('');
+  }, []);
 
   // Show tour on first visit
   useEffect(() => {
@@ -371,6 +430,8 @@ export default function MapPage() {
   useEffect(() => {
     const fromUrl = new URLSearchParams(window.location.search).get('state');
     if (isStateCode(fromUrl)) setStateFilter(fromUrl.toUpperCase());
+    const layerFromUrl = new URLSearchParams(window.location.search).get('layer');
+    if (isMapLayer(layerFromUrl)) setMapLayer(layerFromUrl);
     setUrlLoaded(true);
   }, []);
 
@@ -378,14 +439,18 @@ export default function MapPage() {
   useEffect(() => {
     if (!urlLoaded) return;
     const params = new URLSearchParams(window.location.search);
-    if ((params.get('state') ?? '') === stateFilter) return;
+    const layerParam = mapLayer === 'snf' ? '' : mapLayer;
+    if ((params.get('state') ?? '') === stateFilter && (params.get('layer') ?? '') === layerParam)
+      return;
     if (stateFilter) params.set('state', stateFilter);
     else params.delete('state');
+    if (layerParam) params.set('layer', layerParam);
+    else params.delete('layer');
     const qs = params.toString();
     router.replace(`${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`, {
       scroll: false,
     });
-  }, [stateFilter, urlLoaded, router]);
+  }, [stateFilter, mapLayer, urlLoaded, router]);
 
   // ── Fit the map to the selected state; "All states" returns to the US view ─
   useEffect(() => {
@@ -426,8 +491,8 @@ export default function MapPage() {
     isLoading,
     refetch: refetchProperties,
   } = useQuery<FetchResult>({
-    queryKey: ['properties', stateFilter, committedCity],
-    queryFn: () => fetchProperties(stateFilter, committedCity),
+    queryKey: ['properties', mapLayer, stateFilter],
+    queryFn: () => fetchProperties(stateFilter, mapLayer),
     enabled: canFetch,
     staleTime: 5 * 60 * 1000,
     // no placeholderData — start truly empty
@@ -514,13 +579,14 @@ export default function MapPage() {
   const loadError = canFetch && !isLoading ? fetchResult?.error : undefined;
   const hasCmsData = dataSource === 'cms' || dataSource === 'snapshot' || dataSource === 'db';
   const dataDateLabel = formatDataDate(fetchResult?.dataDate);
-  // Only claim "live" when the records really came from CMS on this request
-  const sourceLabel =
-    dataSource === 'cms'
-      ? 'Live data from the Centers for Medicare & Medicaid Services federal database'
-      : dataSource === 'snapshot'
-        ? `Centers for Medicare & Medicaid Services federal data${dataDateLabel ? `, updated ${dataDateLabel}` : ''}`
-        : 'Saved copy of Centers for Medicare & Medicaid Services federal data';
+  // Every layer is served from our saved copy, refreshed once a month
+  const sourceLabel = `${layerCfg.source}${dataDateLabel ? `, updated ${dataDateLabel}` : ''}`;
+  const layerNote = canFetch && !isLoading && !loadError ? fetchResult?.note : undefined;
+  const legendItems = STATUS_SHAPES.map((s, i) => ({ ...s, label: layerCfg.statusLong[i] }));
+  const statusFilters: { value: '' | ComplianceStatus; label: string }[] = [
+    { value: '', label: 'All' },
+    ...STATUS_SHAPES.map((s, i) => ({ value: s.value, label: `${s.shape} ${layerCfg.statusLabels[i]}` })),
+  ];
 
   const filteredProperties = allProperties.filter((prop) => {
     const q = searchQuery.toLowerCase();
@@ -535,17 +601,24 @@ export default function MapPage() {
     return matchesSearch && matchesStatus;
   });
 
-  // Pins shown on map — empty until user triggers a search
-  const visibleProperties = hasUserInput ? filteredProperties : [];
+  // Pins shown on map — empty until user triggers a search. Very large
+  // layers show the most serious records first, up to MAX_PINS.
+  const matchedProperties = hasUserInput ? filteredProperties : [];
+  const pinsCapped = matchedProperties.length > MAX_PINS;
+  const visibleProperties = pinsCapped
+    ? [...matchedProperties]
+        .sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status])
+        .slice(0, MAX_PINS)
+    : matchedProperties;
 
   const handlePinClick = useCallback((property: Property) => {
     setSelectedProperty(property);
   }, []);
 
   const hasFilters = searchQuery || stateFilter || statusFilter;
-  const cleanCount = visibleProperties.filter((p) => p.status === 'clean').length;
-  const warningCount = visibleProperties.filter((p) => p.status === 'warning').length;
-  const criticalCount = visibleProperties.filter((p) => p.status === 'critical').length;
+  const cleanCount = matchedProperties.filter((p) => p.status === 'clean').length;
+  const warningCount = matchedProperties.filter((p) => p.status === 'warning').length;
+  const criticalCount = matchedProperties.filter((p) => p.status === 'critical').length;
 
   return (
     <div className="min-h-screen bg-white flex flex-col">
@@ -625,6 +698,29 @@ export default function MapPage() {
         className="bg-white border-b border-gray-200 px-3 md:px-6 py-2 flex flex-col gap-2 flex-shrink-0"
         id="filter-bar"
       >
+        {/* Layer toggle: which kind of care to show */}
+        <div
+          className="flex items-center gap-1 overflow-x-auto"
+          role="group"
+          aria-label="Choose the type of care to show on the map"
+        >
+          {LAYER_ORDER.map((id) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => changeLayer(id)}
+              aria-pressed={mapLayer === id}
+              className={`px-3.5 py-2 text-sm rounded-lg font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 ${
+                mapLayer === id
+                  ? 'bg-[#2563EB] text-white'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              }`}
+            >
+              {LAYER_CONFIG[id].label}
+            </button>
+          ))}
+        </div>
+
         {/* Row 1: Search + State + Clear */}
         <div className="flex items-center gap-2">
           <div className="relative flex-1 min-w-0">
@@ -712,7 +808,7 @@ export default function MapPage() {
             role="group"
             aria-label="Filter by compliance status"
           >
-            {STATUS_FILTERS.map((f) => (
+            {statusFilters.map((f) => (
               <button
                 key={f.value}
                 onClick={() => setStatusFilter(f.value)}
@@ -732,7 +828,7 @@ export default function MapPage() {
             {isLoading && <Loader2 size={12} className="text-blue-500 animate-spin" />}
             {canFetch && !loadError && (
               <span className="text-xs text-gray-400 whitespace-nowrap">
-                {visibleProperties.length} found
+                {matchedProperties.length.toLocaleString()} found
               </span>
             )}
             {!canFetch && (
@@ -749,7 +845,7 @@ export default function MapPage() {
                 }`}
                 title={fetchResult?.note ?? sourceLabel}
               >
-                {dataSource === 'cms' ? '● Live' : '● Medicare'}
+                ● {layerCfg.pill}
               </span>
             )}
           </div>
@@ -840,7 +936,9 @@ export default function MapPage() {
               role="alert"
               className="bg-white/95 backdrop-blur border border-gray-200 rounded-2xl shadow-lg px-6 py-5 max-w-sm text-center mx-4 pointer-events-auto"
             >
-              <h3 className="text-sm font-bold text-gray-900 mb-2">Care home data unavailable</h3>
+              <h3 className="text-sm font-bold text-gray-900 mb-2">
+                {layerCfg.label} data unavailable
+              </h3>
               <p className="text-xs text-gray-600 leading-relaxed mb-3">{loadError}</p>
               <button
                 onClick={() => refetchProperties()}
@@ -849,6 +947,30 @@ export default function MapPage() {
                 Try again
               </button>
             </div>
+          </div>
+        )}
+
+        {/* Layer has no saved data for this state (e.g. Care Homes outside California) */}
+        {stateFilter && layerNote && allProperties.length === 0 && (
+          <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
+            <div
+              role="status"
+              className="bg-white/95 backdrop-blur border border-gray-200 rounded-2xl shadow-lg px-6 py-5 max-w-sm text-center mx-4 pointer-events-auto"
+            >
+              <h3 className="text-sm font-bold text-gray-900 mb-2">{layerCfg.label}</h3>
+              <p className="text-xs text-gray-600 leading-relaxed">{layerNote}</p>
+            </div>
+          </div>
+        )}
+
+        {/* Large layers: say so when only part of the list is drawn */}
+        {pinsCapped && (
+          <div
+            role="status"
+            className="absolute top-3 left-1/2 -translate-x-1/2 z-10 bg-white/95 backdrop-blur border border-gray-200 rounded-xl shadow-sm px-3 py-2 text-xs text-gray-700 max-w-[90%] text-center"
+          >
+            Showing {MAX_PINS.toLocaleString()} of {matchedProperties.length.toLocaleString()}{' '}
+            {layerCfg.noun}, most serious first. Search a city to narrow the list.
           </div>
         )}
 
@@ -890,8 +1012,8 @@ export default function MapPage() {
                 </p>
               </div>
               <p className="text-xs text-gray-400 leading-relaxed">
-                Or type a city name in the search box and pick it from the suggestions. Care home
-                pins from the Centers for Medicare & Medicaid Services federal database will appear once you select a location.
+                Or type a city name in the search box and pick it from the suggestions. Pins for{' '}
+                {layerCfg.noun} will appear once you select a location.
               </p>
             </div>
           </div>
@@ -909,17 +1031,17 @@ export default function MapPage() {
           <div className="absolute bottom-3 left-3 bg-white/95 backdrop-blur border border-gray-200 rounded-xl px-3 py-2 flex items-center gap-3 z-10 shadow-sm">
             <div className="text-center">
               <span className="text-sm font-semibold text-green-600">{cleanCount}</span>
-              <p className="text-[10px] text-gray-400">Clean</p>
+              <p className="text-[10px] text-gray-400">{layerCfg.statusLabels[0]}</p>
             </div>
             <div className="w-px h-7 bg-gray-200" />
             <div className="text-center">
               <span className="text-sm font-semibold text-yellow-600">{warningCount}</span>
-              <p className="text-[10px] text-gray-400">Citations</p>
+              <p className="text-[10px] text-gray-400">{layerCfg.statusLabels[1]}</p>
             </div>
             <div className="w-px h-7 bg-gray-200" />
             <div className="text-center">
               <span className="text-sm font-semibold text-red-600">{criticalCount}</span>
-              <p className="text-[10px] text-gray-400">Critical</p>
+              <p className="text-[10px] text-gray-400">{layerCfg.statusLabels[2]}</p>
             </div>
             {activeLayers.has('medical') && medData && (
               <>
@@ -957,8 +1079,22 @@ export default function MapPage() {
 
       {/* ══ STEP 2: COMPARISON — synced to selected location ══ */}
       <div id="compare">
+        {mapLayer !== 'snf' && (
+          <p className="max-w-screen-xl mx-auto px-4 md:px-8 pt-6 text-sm text-gray-600">
+            Side-by-side comparison uses federal cost, staffing and quality scores, which are
+            published for skilled nursing homes only. Switch to{' '}
+            <button
+              type="button"
+              onClick={() => changeLayer('snf')}
+              className="text-blue-700 font-semibold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
+            >
+              Skilled Nursing
+            </button>{' '}
+            to compare.
+          </p>
+        )}
         <ComparisonGrid
-          allProperties={allProperties}
+          allProperties={mapLayer === 'snf' ? allProperties : []}
           selectedState={stateFilter}
           selectedCity={committedCity}
         />

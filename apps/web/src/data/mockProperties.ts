@@ -33,6 +33,42 @@ export interface Property {
   inspectionHistory: InspectionRecord[];
   valueScore: number;
   qualityScore: number;
+  /** Which map layer this record belongs to. Absent = skilled nursing. */
+  layer?: MapLayer;
+  /** Extra detail for the Care Homes and Hospice layers. */
+  detail?: LayerDetail;
+}
+
+export type MapLayer = 'snf' | 'carehomes' | 'hospice';
+
+export interface MeasureScore {
+  name: string;
+  score: number;
+  unit?: string;
+  period?: string;
+}
+
+export interface LayerDetail {
+  facilityType?: string;
+  county?: string;
+  phone?: string;
+  /** Care homes (California Department of Social Services) */
+  capacity?: number;
+  licenseStatus?: string;
+  licensedSince?: string;
+  lastVisit?: string;
+  visits?: { inspection: number; complaint: number; other: number; total: number };
+  substantiated?: number;
+  totalAllegations?: number;
+  citationsA?: number;
+  citationsB?: number;
+  /** Hospice (Centers for Medicare & Medicaid Services) */
+  stars?: number | null;
+  quality?: MeasureScore[];
+  survey?: MeasureScore[];
+  certified?: string;
+  /** Official record link(s) shown as buttons */
+  links?: { label: string; url: string }[];
 }
 
 /**
