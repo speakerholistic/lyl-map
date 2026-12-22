@@ -71,6 +71,8 @@ export interface LayerDetail {
   unrated?: boolean;
   provider?: string;
   postal?: string;
+  /** Overrides the default source line in the profile panel */
+  sourceNote?: string;
   /** Official record link(s) shown as buttons */
   links?: { label: string; url: string }[];
 }
