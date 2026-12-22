@@ -66,6 +66,13 @@ const ICONS = {
   criticalSel: svgUri(
     `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 28 28"><polygon points="9,2 19,2 26,9 26,19 19,26 9,26 2,19 2,9" fill="#dc2626" stroke="#111827" stroke-width="2.5"/></svg>`
   ),
+  // Canada: location only, no rating
+  location: svgUri(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="11" fill="#2563eb" stroke="white" stroke-width="1.5"/><circle cx="14" cy="14" r="4.5" fill="white"/></svg>`
+  ),
+  locationSel: svgUri(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 28 28"><circle cx="14" cy="14" r="11" fill="#2563eb" stroke="#111827" stroke-width="2.5"/><circle cx="14" cy="14" r="4.5" fill="white"/></svg>`
+  ),
   hospital: svgUri(
     `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22"><rect x="1" y="1" width="20" height="20" rx="3" fill="#EF4444" stroke="white" stroke-width="1.5"/><rect x="9" y="4" width="4" height="14" fill="white"/><rect x="4" y="9" width="14" height="4" fill="white"/></svg>`
   ),
@@ -139,14 +146,17 @@ function FacilityMarker({
     ? { x: 18, y: 18, equals: () => false }
     : { x: 14, y: 14, equals: () => false };
 
-  const statusLabel =
-    property.status === 'critical'
+  const unrated = !!property.detail?.unrated;
+  const statusLabel = unrated
+    ? '● Location only, not rated'
+    : property.status === 'critical'
       ? '⬡ Serious Violations'
       : property.status === 'warning'
         ? '▲ Safety Issues Found'
         : '● Clean Record';
-  const statusColor =
-    property.status === 'critical'
+  const statusColor = unrated
+    ? '#2563EB'
+    : property.status === 'critical'
       ? '#DC2626'
       : property.status === 'warning'
         ? '#B45309'
@@ -157,7 +167,11 @@ function FacilityMarker({
       <Marker
         position={pos}
         icon={{
-          url: complianceIcon(property.status, selected),
+          url: unrated
+            ? selected
+              ? ICONS.locationSel
+              : ICONS.location
+            : complianceIcon(property.status, selected),
           scaledSize: { width: sz, height: sz, equals: () => false },
           anchor,
         }}
@@ -181,8 +195,14 @@ function FacilityMarker({
           >
             <p style={{ fontWeight: 600, margin: '0 0 3px', color: '#111827' }}>{property.name}</p>
             <p style={{ margin: '0 0 3px', color: '#6B7280' }}>
-              {property.city}, {property.state} · {property.citationCount} citation
-              {property.citationCount !== 1 ? 's' : ''}
+              {property.city}, {property.state}
+              {!unrated && (
+                <>
+                  {' '}
+                  · {property.citationCount} citation
+                  {property.citationCount !== 1 ? 's' : ''}
+                </>
+              )}
             </p>
             <p style={{ margin: 0, fontWeight: 500, color: statusColor }}>{statusLabel}</p>
           </div>
