@@ -136,7 +136,14 @@ export const PROVINCE_REPORTS: Record<string, { label: string; url: string }> = 
 
 /** Canada: location only. The status field is a placeholder and is never shown as a rating. */
 export function canadaHome(f: any, province: string): Property {
-  const report = PROVINCE_REPORTS[province];
+  // Ontario retirement homes are inspected by a separate regulator.
+  const report =
+    province === 'ON' && /retirement/i.test(f.type ?? '')
+      ? {
+          label: 'Ontario Retirement Home Inspection Records',
+          url: 'https://www.rhra.ca/en/retirement-home-database/',
+        }
+      : PROVINCE_REPORTS[province];
   return {
     ...BASE,
     id: `canada-${province}-${f.id}`,
