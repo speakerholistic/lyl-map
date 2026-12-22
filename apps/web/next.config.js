@@ -13,6 +13,8 @@ const nextConfig = {
   ...(isStatic
     ? {
         output: 'export',
+        // /map is written as map/index.html, which every plain-file host serves the same way
+        trailingSlash: true,
         images: { unoptimized: true },
         ...(basePath ? { basePath } : {}),
       }

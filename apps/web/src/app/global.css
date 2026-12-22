@@ -128,3 +128,38 @@ html {
     @apply bg-background text-foreground;
   }
 }
+
+/* ── Map (Leaflet) ─────────────────────────────────────────────────────────── */
+/* Soften the street map so the colored pins stand out */
+.lyl-tiles {
+  filter: saturate(0.55) brightness(1.04);
+}
+
+/* Bigger zoom buttons that are easy to press */
+.leaflet-touch .leaflet-bar a,
+.leaflet-bar a {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+  font-size: 26px;
+  color: #1f2937;
+}
+
+.leaflet-container {
+  font-family: inherit;
+}
+
+.leaflet-container .leaflet-control-attribution {
+  font-size: 11px;
+}
+
+/* Name label shown when the pointer is over a pin */
+.leaflet-tooltip {
+  font-size: 15px;
+  line-height: 1.35;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  white-space: nowrap;
+}

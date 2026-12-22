@@ -1,26 +1,16 @@
 'use client';
 
+/**
+ * The map itself, drawn with Leaflet (open source) on OpenStreetMap tiles.
+ *
+ * No key or account is needed. Leaflet is served from this site's own files
+ * (public/vendor/leaflet). Pins are painted on a canvas so that thousands can
+ * be shown at once without slowing the page down.
+ */
 import { useState, useCallback, useEffect, useRef } from 'react';
-import {
-  APIProvider,
-  Map as GoogleMap,
-  Marker,
-  InfoWindow,
-  useMap,
-} from '@vis.gl/react-google-maps';
 import type { Property } from '@/data/mockProperties';
-import type {
-  LayerId,
-  LayerData,
-  MedicalProvider,
-  MobilityRiskZone,
-  DensityCluster,
-  OwnershipChain,
-} from '@/data/layerTypes';
+import type { LayerId, LayerData } from '@/data/layerTypes';
 import type { StateBounds } from '@/data/stateBounds';
-
-/** Stable type for the Google Maps instance without relying on the global google namespace */
-type GMap = NonNullable<ReturnType<typeof useMap>>;
 
 /** Where the map should move: fit `bounds` when given, otherwise center + zoom. */
 export interface FocusTarget {
@@ -37,492 +27,174 @@ interface Props {
   activeLayers: Set<LayerId>;
   layerData: LayerData;
   onReset: () => void;
-  /** When set, the map smoothly pans+zooms to this location */
+  /** When set, the map moves to this location */
   focusTarget?: FocusTarget | null;
 }
 
-// ─── SVG → data URI helper ────────────────────────────────────────────────────
+/* Leaflet is loaded at run time from our own files, so it has no TypeScript types here. */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type LeafletLib = any;
+type LeafletMap = any;
+type LeafletLayer = any;
+
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+const HOME_VIEW = { lat: 39.5, lng: -98.35, zoom: 4 };
+/** Keeps the view on North America while still allowing Alaska, Hawaii and Canada. */
+const MAX_BOUNDS: [[number, number], [number, number]] = [
+  [5, -190],
+  [86, -40],
+];
+
+let leafletPromise: Promise<LeafletLib> | null = null;
+
+function loadLeaflet(): Promise<LeafletLib> {
+  const w = window as any;
+  if (w.L) return Promise.resolve(w.L);
+  if (!leafletPromise) {
+    leafletPromise = new Promise((resolve, reject) => {
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = `${BASE_PATH}/vendor/leaflet/leaflet.css`;
+      document.head.appendChild(css);
+      const script = document.createElement('script');
+      script.src = `${BASE_PATH}/vendor/leaflet/leaflet.js`;
+      script.async = true;
+      script.onload = () => (w.L ? resolve(w.L) : reject(new Error('Map library missing')));
+      script.onerror = () => {
+        leafletPromise = null;
+        reject(new Error('Map library failed to load'));
+      };
+      document.head.appendChild(script);
+    });
+  }
+  return leafletPromise;
+}
+
+/**
+ * A canvas marker that can be a circle, triangle or octagon, so the three
+ * statuses differ by shape as well as by color.
+ */
+function defineShapeMarker(L: LeafletLib) {
+  if (L.ShapeMarker) return;
+  L.Canvas.include({
+    _updateShapeMarker(layer: any) {
+      if (!this._drawing || layer._empty()) return;
+      const p = layer._point;
+      const ctx = this._ctx;
+      const r = Math.max(Math.round(layer._radius), 1);
+      const shape = layer.options.shape;
+      ctx.beginPath();
+      if (shape === 'triangle') {
+        ctx.moveTo(p.x, p.y - r);
+        ctx.lineTo(p.x + r * 1.1, p.y + r * 0.85);
+        ctx.lineTo(p.x - r * 1.1, p.y + r * 0.85);
+        ctx.closePath();
+      } else if (shape === 'octagon') {
+        const k = r * 0.42;
+        ctx.moveTo(p.x - k, p.y - r);
+        ctx.lineTo(p.x + k, p.y - r);
+        ctx.lineTo(p.x + r, p.y - k);
+        ctx.lineTo(p.x + r, p.y + k);
+        ctx.lineTo(p.x + k, p.y + r);
+        ctx.lineTo(p.x - k, p.y + r);
+        ctx.lineTo(p.x - r, p.y + k);
+        ctx.lineTo(p.x - r, p.y - k);
+        ctx.closePath();
+      } else {
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2, false);
+      }
+      this._fillStroke(ctx, layer);
+      if (shape === 'circle') {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r * 0.4, 0, Math.PI * 2, false);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+      }
+    },
+  });
+  L.ShapeMarker = L.CircleMarker.extend({
+    _updatePath(this: any) {
+      this._renderer._updateShapeMarker(this);
+    },
+  });
+}
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+interface PinLook {
+  shape: 'circle' | 'triangle' | 'octagon';
+  color: string;
+  label: string;
+  rank: number;
+}
+
+function pinLook(p: Property): PinLook {
+  if (p.detail?.unrated)
+    return { shape: 'circle', color: '#2563eb', label: '● Location only, not rated', rank: 0 };
+  if (p.status === 'critical')
+    return { shape: 'octagon', color: '#dc2626', label: '⬡ Serious Violations', rank: 3 };
+  if (p.status === 'warning')
+    return { shape: 'triangle', color: '#ca8a04', label: '▲ Safety Issues Found', rank: 2 };
+  return { shape: 'circle', color: '#16a34a', label: '● Clean Record', rank: 1 };
+}
+
+function pinStyle(look: PinLook, selected: boolean) {
+  return {
+    radius: selected ? 15 : 11,
+    fillColor: look.color,
+    fillOpacity: 1,
+    color: selected ? '#111827' : '#ffffff',
+    weight: selected ? 3 : 1.5,
+  };
+}
+
+function tip(title: string, lines: Array<{ text: string; color?: string; bold?: boolean }>): string {
+  const rows = lines
+    .map(
+      (l) =>
+        `<div style="color:${l.color ?? '#4b5563'};${l.bold ? 'font-weight:600;' : ''}">${escapeHtml(l.text)}</div>`
+    )
+    .join('');
+  return `<div class="lyl-tip"><div style="font-weight:600;color:#111827;margin-bottom:2px">${escapeHtml(title)}</div>${rows}</div>`;
+}
+
 function svgUri(svg: string) {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
-// ─── Pre-built icon data URIs ─────────────────────────────────────────────────
-const ICONS = {
-  clean: svgUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="11" fill="#16a34a" stroke="white" stroke-width="1.5"/><circle cx="14" cy="14" r="4.5" fill="white"/></svg>`
-  ),
-  cleanSel: svgUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 28 28"><circle cx="14" cy="14" r="11" fill="#16a34a" stroke="#111827" stroke-width="2.5"/><circle cx="14" cy="14" r="4.5" fill="white"/></svg>`
-  ),
-  warning: svgUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="26" viewBox="0 0 28 26"><polygon points="14,2 27,24 1,24" fill="#ca8a04" stroke="white" stroke-width="1.5"/></svg>`
-  ),
-  warningSel: svgUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="34" viewBox="0 0 28 26"><polygon points="14,2 27,24 1,24" fill="#ca8a04" stroke="#111827" stroke-width="2.5"/></svg>`
-  ),
-  critical: svgUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><polygon points="9,2 19,2 26,9 26,19 19,26 9,26 2,19 2,9" fill="#dc2626" stroke="white" stroke-width="1.5"/></svg>`
-  ),
-  criticalSel: svgUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 28 28"><polygon points="9,2 19,2 26,9 26,19 19,26 9,26 2,19 2,9" fill="#dc2626" stroke="#111827" stroke-width="2.5"/></svg>`
-  ),
-  // Canada: location only, no rating
-  location: svgUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="11" fill="#2563eb" stroke="white" stroke-width="1.5"/><circle cx="14" cy="14" r="4.5" fill="white"/></svg>`
-  ),
-  locationSel: svgUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 28 28"><circle cx="14" cy="14" r="11" fill="#2563eb" stroke="#111827" stroke-width="2.5"/><circle cx="14" cy="14" r="4.5" fill="white"/></svg>`
-  ),
-  hospital: svgUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22"><rect x="1" y="1" width="20" height="20" rx="3" fill="#EF4444" stroke="white" stroke-width="1.5"/><rect x="9" y="4" width="4" height="14" fill="white"/><rect x="4" y="9" width="14" height="4" fill="white"/></svg>`
-  ),
-  homeHealth: svgUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22"><polygon points="11,1 21,10 18,10 18,21 4,21 4,10 1,10" fill="#3B82F6" stroke="white" stroke-width="1.5"/><rect x="8" y="14" width="6" height="7" fill="white"/></svg>`
-  ),
-  hospice: svgUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22"><path d="M11,19 C11,19 2,13 2,7.5 C2,4.5 4.4,2.5 7.5,2.5 C9.2,2.5 10.4,3.3 11,4.4 C11.6,3.3 12.8,2.5 14.5,2.5 C17.6,2.5 20,4.5 20,7.5 C20,13 11,19 11,19Z" fill="#A855F7" stroke="white" stroke-width="1.5"/></svg>`
-  ),
-};
-
-function complianceIcon(status: Property['status'], selected: boolean) {
-  if (status === 'clean') return selected ? ICONS.cleanSel : ICONS.clean;
-  if (status === 'warning') return selected ? ICONS.warningSel : ICONS.warning;
-  return selected ? ICONS.criticalSel : ICONS.critical;
-}
-
-function medicalIcon(type: string) {
-  if (type === 'hospital') return ICONS.hospital;
-  if (type === 'home_health') return ICONS.homeHealth;
-  return ICONS.hospice;
-}
-
-// ─── Map style ────────────────────────────────────────────────────────────────
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const MAP_STYLES: any[] = [
-  { featureType: 'all', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
-  { featureType: 'poi', stylers: [{ visibility: 'off' }] },
-  { featureType: 'transit', stylers: [{ visibility: 'off' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#dce8f0' }] },
-  { featureType: 'landscape', elementType: 'geometry', stylers: [{ color: '#f3f6f9' }] },
-  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#e5e7eb' }] },
-  { featureType: 'road', elementType: 'labels', stylers: [{ visibility: 'off' }] },
-  {
-    featureType: 'administrative.province',
-    elementType: 'geometry.stroke',
-    stylers: [{ color: '#a8bfcf' }, { weight: 1 }],
+const MEDICAL = {
+  hospital: {
+    label: '✛ Acute Hospital',
+    color: '#DC2626',
+    icon: svgUri(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22"><rect x="1" y="1" width="20" height="20" rx="3" fill="#EF4444" stroke="white" stroke-width="1.5"/><rect x="9" y="4" width="4" height="14" fill="white"/><rect x="4" y="9" width="14" height="4" fill="white"/></svg>`
+    ),
   },
-  {
-    featureType: 'administrative.country',
-    elementType: 'geometry.stroke',
-    stylers: [{ color: '#7a9cb4' }, { weight: 1.5 }],
+  home_health: {
+    label: '⌂ Home Health Agency',
+    color: '#2563EB',
+    icon: svgUri(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22"><polygon points="11,1 21,10 18,10 18,21 4,21 4,10 1,10" fill="#3B82F6" stroke="white" stroke-width="1.5"/><rect x="8" y="14" width="6" height="7" fill="white"/></svg>`
+    ),
   },
-];
+  hospice: {
+    label: '♥ Hospice Provider',
+    color: '#9333EA',
+    icon: svgUri(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22"><path d="M11,19 C11,19 2,13 2,7.5 C2,4.5 4.4,2.5 7.5,2.5 C9.2,2.5 10.4,3.3 11,4.4 C11.6,3.3 12.8,2.5 14.5,2.5 C17.6,2.5 20,4.5 20,7.5 C20,13 11,19 11,19Z" fill="#A855F7" stroke="white" stroke-width="1.5"/></svg>`
+    ),
+  },
+} as const;
 
-// ─── Map constants ────────────────────────────────────────────────────────────
-const CONUS_CENTER = { lat: 39.5, lng: -98.35 };
-const CONUS_ZOOM = 4;
-const CONUS_RESTRICTION = {
-  latLngBounds: { north: 50.0, south: 23.5, east: -65.5, west: -127.0 },
-  strictBounds: true,
-};
-// AK_CENTER, AK_ZOOM, HI_CENTER, HI_ZOOM removed — insets are now StatInset panels, not Google Maps
+const TOOLTIP = { direction: 'top', offset: [0, -10], opacity: 1, sticky: false } as const;
 
-const API_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? '';
-
-// ─── Facility marker ──────────────────────────────────────────────────────────
-function FacilityMarker({
-  property,
-  selected,
-  onPinClick,
-}: {
-  property: Property;
-  selected: boolean;
-  onPinClick: (p: Property) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const pos = { lat: property.lat, lng: property.lng };
-  const sz = selected ? 36 : 28;
-  const anchor = selected
-    ? { x: 18, y: 18, equals: () => false }
-    : { x: 14, y: 14, equals: () => false };
-
-  const unrated = !!property.detail?.unrated;
-  const statusLabel = unrated
-    ? '● Location only, not rated'
-    : property.status === 'critical'
-      ? '⬡ Serious Violations'
-      : property.status === 'warning'
-        ? '▲ Safety Issues Found'
-        : '● Clean Record';
-  const statusColor = unrated
-    ? '#2563EB'
-    : property.status === 'critical'
-      ? '#DC2626'
-      : property.status === 'warning'
-        ? '#B45309'
-        : '#16A34A';
-
-  return (
-    <>
-      <Marker
-        position={pos}
-        icon={{
-          url: unrated
-            ? selected
-              ? ICONS.locationSel
-              : ICONS.location
-            : complianceIcon(property.status, selected),
-          scaledSize: { width: sz, height: sz, equals: () => false },
-          anchor,
-        }}
-        zIndex={selected ? 100 : 10}
-        onClick={() => {
-          onPinClick(property);
-          setOpen((v) => !v);
-        }}
-        onMouseOver={() => setOpen(true)}
-        onMouseOut={() => setOpen(false)}
-      />
-      {open && (
-        <InfoWindow position={pos} onCloseClick={() => setOpen(false)} headerDisabled>
-          <div
-            style={{
-              minWidth: 160,
-              fontFamily: 'system-ui,sans-serif',
-              fontSize: 14,
-              padding: '2px 0',
-            }}
-          >
-            <p style={{ fontWeight: 600, margin: '0 0 3px', color: '#111827' }}>{property.name}</p>
-            <p style={{ margin: '0 0 3px', color: '#6B7280' }}>
-              {property.city}, {property.state}
-              {!unrated && (
-                <>
-                  {' '}
-                  · {property.citationCount} citation
-                  {property.citationCount !== 1 ? 's' : ''}
-                </>
-              )}
-            </p>
-            <p style={{ margin: 0, fontWeight: 500, color: statusColor }}>{statusLabel}</p>
-          </div>
-        </InfoWindow>
-      )}
-    </>
-  );
-}
-
-// ─── Medical marker ───────────────────────────────────────────────────────────
-function MedicalMarker({ provider }: { provider: MedicalProvider }) {
-  const [open, setOpen] = useState(false);
-  const pos = { lat: Number(provider.lat), lng: Number(provider.lng) };
-
-  const typeLabel =
-    provider.providerType === 'hospital'
-      ? '✛ Acute Hospital'
-      : provider.providerType === 'home_health'
-        ? '⌂ Home Health Agency'
-        : '♥ Hospice Provider';
-  const typeColor =
-    provider.providerType === 'hospital'
-      ? '#DC2626'
-      : provider.providerType === 'home_health'
-        ? '#2563EB'
-        : '#9333EA';
-
-  return (
-    <>
-      <Marker
-        position={pos}
-        icon={{
-          url: medicalIcon(provider.providerType),
-          scaledSize: { width: 22, height: 22, equals: () => false },
-          anchor: { x: 11, y: 11, equals: () => false },
-        }}
-        zIndex={5}
-        onMouseOver={() => setOpen(true)}
-        onMouseOut={() => setOpen(false)}
-      />
-      {open && (
-        <InfoWindow position={pos} onCloseClick={() => setOpen(false)} headerDisabled>
-          <div
-            style={{
-              minWidth: 160,
-              fontFamily: 'system-ui,sans-serif',
-              fontSize: 14,
-              padding: '2px 0',
-            }}
-          >
-            <p style={{ fontWeight: 600, margin: '0 0 3px', color: '#111827' }}>{provider.name}</p>
-            <p style={{ margin: '0 0 3px', color: '#6B7280' }}>
-              {provider.city}, {provider.state}
-              {provider.county ? ` · ${provider.county}` : ''}
-            </p>
-            <p style={{ margin: 0, fontWeight: 500, color: typeColor }}>{typeLabel}</p>
-            {provider.nonprofit && (
-              <p style={{ margin: '2px 0 0', color: '#059669', fontSize: 13 }}>
-                Non-Profit Provider
-              </p>
-            )}
-          </div>
-        </InfoWindow>
-      )}
-    </>
-  );
-}
-
-// ─── Mobility marker ──────────────────────────────────────────────────────────
-function MobilityMarker({ zone }: { zone: MobilityRiskZone }) {
-  const [open, setOpen] = useState(false);
-  const pos = { lat: Number(zone.lat), lng: Number(zone.lng) };
-  const color =
-    zone.deconditioningScore > 70
-      ? '#EF4444'
-      : zone.deconditioningScore > 50
-        ? '#F59E0B'
-        : '#10B981';
-  const iconUrl = svgUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="${color}" fill-opacity="0.7" stroke="white" stroke-width="2"/></svg>`
-  );
-
-  return (
-    <>
-      <Marker
-        position={pos}
-        icon={{
-          url: iconUrl,
-          scaledSize: { width: 20, height: 20, equals: () => false },
-          anchor: { x: 10, y: 10, equals: () => false },
-        }}
-        zIndex={2}
-        onMouseOver={() => setOpen(true)}
-        onMouseOut={() => setOpen(false)}
-      />
-      {open && (
-        <InfoWindow position={pos} onCloseClick={() => setOpen(false)} headerDisabled>
-          <div
-            style={{
-              minWidth: 160,
-              fontFamily: 'system-ui,sans-serif',
-              fontSize: 14,
-              padding: '2px 0',
-            }}
-          >
-            <p style={{ fontWeight: 600, margin: '0 0 3px', color: '#111827' }}>
-              {zone.countyName}
-            </p>
-            <p style={{ margin: '0 0 3px', fontWeight: 500, color }}>
-              Fall & Mobility Risk Score: {zone.deconditioningScore}/100
-            </p>
-            <p style={{ margin: 0, color: '#6B7280' }}>
-              {zone.pctOver65}% age 65+ · {zone.pctMobilityLimited}% with mobility challenges
-            </p>
-          </div>
-        </InfoWindow>
-      )}
-    </>
-  );
-}
-
-// ─── Density marker ───────────────────────────────────────────────────────────
-function DensityMarker({ cluster }: { cluster: DensityCluster }) {
-  const [open, setOpen] = useState(false);
-  const pos = { lat: Number(cluster.lat), lng: Number(cluster.lng) };
-  const hasCritical = cluster.criticalCount > 0;
-  const iconUrl = svgUri(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="rgba(8,145,178,0.2)" stroke="${hasCritical ? '#DC2626' : '#0891B2'}" stroke-width="1.5" stroke-dasharray="${hasCritical ? '4 3' : 'none'}"/><text x="18" y="23" text-anchor="middle" font-size="11" font-weight="700" font-family="system-ui,sans-serif" fill="#0E7490">${cluster.count}</text></svg>`
-  );
-
-  return (
-    <>
-      <Marker
-        position={pos}
-        icon={{
-          url: iconUrl,
-          scaledSize: { width: 36, height: 36, equals: () => false },
-          anchor: { x: 18, y: 18, equals: () => false },
-        }}
-        zIndex={3}
-        onMouseOver={() => setOpen(true)}
-        onMouseOut={() => setOpen(false)}
-      />
-      {open && (
-        <InfoWindow position={pos} onCloseClick={() => setOpen(false)} headerDisabled>
-          <div
-            style={{
-              minWidth: 140,
-              fontFamily: 'system-ui,sans-serif',
-              fontSize: 14,
-              padding: '2px 0',
-            }}
-          >
-            <p style={{ fontWeight: 600, margin: '0 0 3px', color: '#111827' }}>Density Cluster</p>
-            <p style={{ margin: '0 0 3px', color: '#6B7280' }}>
-              {cluster.count} care homes in region
-            </p>
-            <p style={{ margin: 0, color: hasCritical ? '#DC2626' : '#6B7280' }}>
-              {cluster.criticalCount} critical violations
-            </p>
-          </div>
-        </InfoWindow>
-      )}
-    </>
-  );
-}
-
-// ─── MapController: captures map ref + handles auto-zoom on pin click ─────────
-// Must render INSIDE <GoogleMap> so bare useMap() resolves to the enclosing map.
-function MapController({
-  selectedId,
-  properties,
-  onMapReady,
-  focusTarget,
-}: {
-  selectedId: string | null;
-  properties: Property[];
-  onMapReady: (map: GMap) => void;
-  focusTarget?: FocusTarget | null;
-}) {
-  // bare useMap() auto-resolves to the enclosing GoogleMap instance
-  const map = useMap();
-  const readyFired = useRef(false);
-
-  // Expose the map instance to the parent via callback (for the overlay buttons)
-  useEffect(() => {
-    if (map && !readyFired.current) {
-      readyFired.current = true;
-      onMapReady(map);
-    }
-  }, [map, onMapReady]);
-
-  // Auto-center + zoom when user clicks a pin
-  useEffect(() => {
-    if (!map || !selectedId) return;
-    const prop = properties.find((p) => p.id === selectedId);
-    if (!prop) return;
-    // setCenter then setZoom — both synchronous, no animation race
-    map.setCenter({ lat: prop.lat, lng: prop.lng });
-    map.setZoom(13);
-  }, [map, selectedId, properties]);
-
-  // Fly to focusTarget whenever it changes (state or city selection)
-  useEffect(() => {
-    if (!map || !focusTarget) return;
-    const b = focusTarget.bounds;
-    // Alaska / Hawaii sit outside the lower-48 restriction — lift it for them.
-    const outsideConus =
-      !!b &&
-      (b.south < CONUS_RESTRICTION.latLngBounds.south ||
-        b.north > CONUS_RESTRICTION.latLngBounds.north ||
-        b.west < CONUS_RESTRICTION.latLngBounds.west);
-    map.setOptions({ restriction: outsideConus ? null : CONUS_RESTRICTION });
-    if (b) {
-      map.fitBounds(b, 24);
-      return;
-    }
-    map.panTo({ lat: focusTarget.lat, lng: focusTarget.lng });
-    // slight delay so panTo starts before zoom kicks in — feels smoother
-    const t = setTimeout(() => map.setZoom(focusTarget.zoom), 120);
-    return () => clearTimeout(t);
-  }, [map, focusTarget]);
-
-  return null;
-}
-
-// ─── Inset panel (Alaska / Hawaii) — no extra Google Maps instance ───────────
-function StatInset({
-  label,
-  properties,
-  onPinClick,
-  style,
-}: {
-  label: string;
-  properties: Property[];
-  onPinClick: (p: Property) => void;
-  style: React.CSSProperties;
-}) {
-  const clean = properties.filter((p) => p.status === 'clean').length;
-  const warning = properties.filter((p) => p.status === 'warning').length;
-  const critical = properties.filter((p) => p.status === 'critical').length;
-
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        ...style,
-        border: '1.5px solid #cbd5e1',
-        borderRadius: 6,
-        overflow: 'hidden',
-        boxShadow: '0 1px 6px rgba(0,0,0,0.12)',
-        background: '#f8fafc',
-        zIndex: 20,
-        display: 'flex',
-        flexDirection: 'column',
-        padding: '6px 8px',
-        gap: 4,
-      }}
-    >
-      <span
-        style={{
-          fontSize: 12,
-          fontWeight: 700,
-          color: '#1e3a5f',
-          letterSpacing: '0.05em',
-        }}
-      >
-        {label}
-      </span>
-      {properties.length === 0 ? (
-        <span style={{ fontSize: 12, color: '#94a3b8' }}>No care homes</span>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          {clean > 0 && (
-            <span style={{ fontSize: 12, color: '#16a34a', fontWeight: 600 }}>● {clean} Clean</span>
-          )}
-          {warning > 0 && (
-            <span style={{ fontSize: 12, color: '#b45309', fontWeight: 600 }}>
-              ▲ {warning} Citation{warning !== 1 ? 's' : ''}
-            </span>
-          )}
-          {critical > 0 && (
-            <span style={{ fontSize: 12, color: '#dc2626', fontWeight: 600 }}>
-              ⬡ {critical} Critical
-            </span>
-          )}
-          {/* Clickable list of facilities */}
-          <div style={{ marginTop: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
-            {properties.slice(0, 4).map((p) => (
-              <button
-                key={p.id}
-                onClick={() => onPinClick(p)}
-                style={{
-                  textAlign: 'left',
-                  fontSize: 12,
-                  color: '#475569',
-                  background: 'none',
-                  border: 'none',
-                  padding: 0,
-                  cursor: 'pointer',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                  maxWidth: 130,
-                }}
-              >
-                {p.name}
-              </button>
-            ))}
-            {properties.length > 4 && (
-              <span style={{ fontSize: 12, color: '#94a3b8' }}>+{properties.length - 4} more</span>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Main component ───────────────────────────────────────────────────────────
 export default function ComplianceMapCanvas({
   properties,
   onPinClick,
@@ -532,35 +204,239 @@ export default function ComplianceMapCanvas({
   onReset,
   focusTarget,
 }: Props) {
-  const handlePinClick = useCallback((property: Property) => onPinClick(property), [onPinClick]);
+  const holderRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<LeafletMap | null>(null);
+  const leafletRef = useRef<LeafletLib | null>(null);
+  const rendererRef = useRef<any>(null);
+  const pinLayerRef = useRef<LeafletLayer | null>(null);
+  const overlayLayerRef = useRef<LeafletLayer | null>(null);
+  const pinsRef = useRef(new Map<string, { marker: any; look: PinLook }>());
+  const selectedRef = useRef<string | null>(null);
+  const onPinClickRef = useRef(onPinClick);
+  onPinClickRef.current = onPinClick;
 
-  // Store the live map instance in a ref so the overlay buttons can call it directly
-  const mapRef = useRef<GMap | null>(null);
-  const [mapReady, setMapReady] = useState(false);
-
-  // Detect mobile so we can hide insets and reposition buttons
-  const [isMobile, setIsMobile] = useState(false);
-  useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 640);
-    check();
-    window.addEventListener('resize', check);
-    return () => window.removeEventListener('resize', check);
-  }, []);
-
-  const handleMapReady = useCallback((map: GMap) => {
-    mapRef.current = map;
-    setMapReady(true);
-  }, []);
-
-  // ── Overlay button handlers ──────────────────────────────────────────────
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [locating, setLocating] = useState(false);
 
-  const goTo = useCallback((lat: number, lng: number, zoom: number) => {
-    const m = mapRef.current;
-    if (!m) return;
-    m.setOptions({ restriction: CONUS_RESTRICTION });
-    m.setCenter({ lat, lng });
-    m.setZoom(zoom);
+  // ── Create the map once ───────────────────────────────────────────────────
+  useEffect(() => {
+    let cancelled = false;
+    loadLeaflet()
+      .then((L) => {
+        if (cancelled || !holderRef.current || mapRef.current) return;
+        defineShapeMarker(L);
+        leafletRef.current = L;
+        const map = L.map(holderRef.current, {
+          center: [HOME_VIEW.lat, HOME_VIEW.lng],
+          zoom: HOME_VIEW.zoom,
+          minZoom: 3,
+          maxZoom: 18,
+          maxBounds: MAX_BOUNDS,
+          maxBoundsViscosity: 0.8,
+          zoomControl: false,
+          preferCanvas: true,
+          // Scrolling the page should not zoom the map by accident: the wheel
+          // only zooms after the visitor clicks on the map.
+          scrollWheelZoom: false,
+        });
+        L.control.zoom({ position: 'bottomleft' }).addTo(map);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          className: 'lyl-tiles',
+          attribution:
+            '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
+        }).addTo(map);
+        map.on('click', () => map.scrollWheelZoom.enable());
+        map.on('mouseout', () => map.scrollWheelZoom.disable());
+
+        rendererRef.current = L.canvas({ padding: 0.5, tolerance: 6 });
+        overlayLayerRef.current = L.layerGroup().addTo(map);
+        pinLayerRef.current = L.layerGroup().addTo(map);
+        mapRef.current = map;
+        (window as any).__lylMap = map;
+        setReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+      }
+    };
+  }, []);
+
+  // ── Keep the map sized to its box ─────────────────────────────────────────
+  useEffect(() => {
+    if (!ready || !holderRef.current || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => mapRef.current?.invalidateSize());
+    observer.observe(holderRef.current);
+    return () => observer.disconnect();
+  }, [ready]);
+
+  // ── Pins ──────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    const L = leafletRef.current;
+    const group = pinLayerRef.current;
+    if (!ready || !L || !group) return;
+    group.clearLayers();
+    pinsRef.current.clear();
+
+    // Draw the most serious records last so they sit on top
+    const ordered = properties
+      .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng))
+      .map((p) => ({ p, look: pinLook(p) }))
+      .sort((a, b) => a.look.rank - b.look.rank);
+
+    for (const { p, look } of ordered) {
+      const selected = p.id === selectedRef.current;
+      const marker = new L.ShapeMarker([p.lat, p.lng], {
+        renderer: rendererRef.current,
+        shape: look.shape,
+        bubblingMouseEvents: false,
+        ...pinStyle(look, selected),
+      });
+      marker.bindTooltip(
+        () =>
+          tip(p.name, [
+            {
+              text: p.detail?.unrated
+                ? `${p.city}, ${p.state}`
+                : `${p.city}, ${p.state} · ${p.citationCount} citation${p.citationCount !== 1 ? 's' : ''}`,
+            },
+            { text: look.label, color: look.color === '#ca8a04' ? '#b45309' : look.color, bold: true },
+          ]),
+        TOOLTIP
+      );
+      marker.on('click', () => onPinClickRef.current(p));
+      marker.addTo(group);
+      pinsRef.current.set(p.id, { marker, look });
+    }
+    const current = selectedRef.current ? pinsRef.current.get(selectedRef.current) : undefined;
+    current?.marker.bringToFront();
+  }, [ready, properties]);
+
+  // ── Selected pin: highlight it and move the map to it ─────────────────────
+  useEffect(() => {
+    if (!ready) return;
+    const previous = selectedRef.current ? pinsRef.current.get(selectedRef.current) : undefined;
+    if (previous) {
+      previous.marker.setStyle(pinStyle(previous.look, false));
+      previous.marker.setRadius(pinStyle(previous.look, false).radius);
+    }
+    selectedRef.current = selectedId;
+    const next = selectedId ? pinsRef.current.get(selectedId) : undefined;
+    if (next) {
+      next.marker.setStyle(pinStyle(next.look, true));
+      next.marker.setRadius(pinStyle(next.look, true).radius);
+      next.marker.bringToFront();
+      const map = mapRef.current;
+      map.setView(next.marker.getLatLng(), Math.max(map.getZoom(), 13));
+    }
+  }, [ready, selectedId]);
+
+  // ── Move to a state, province or city ─────────────────────────────────────
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map || !focusTarget) return;
+    const b = focusTarget.bounds;
+    if (b) {
+      map.fitBounds(
+        [
+          [b.south, b.west],
+          [b.north, b.east],
+        ],
+        { padding: [24, 24] }
+      );
+    } else {
+      map.setView([focusTarget.lat, focusTarget.lng], focusTarget.zoom);
+    }
+  }, [ready, focusTarget]);
+
+  // ── Extra overlays chosen in the Map Layers panel ─────────────────────────
+  useEffect(() => {
+    const L = leafletRef.current;
+    const group = overlayLayerRef.current;
+    if (!ready || !L || !group) return;
+    group.clearLayers();
+
+    if (activeLayers.has('mobility')) {
+      for (const zone of layerData.mobility ?? []) {
+        const color =
+          zone.deconditioningScore > 70
+            ? '#EF4444'
+            : zone.deconditioningScore > 50
+              ? '#F59E0B'
+              : '#10B981';
+        L.circleMarker([Number(zone.lat), Number(zone.lng)], {
+          renderer: rendererRef.current,
+          radius: 9,
+          fillColor: color,
+          fillOpacity: 0.7,
+          color: '#ffffff',
+          weight: 2,
+        })
+          .bindTooltip(
+            tip(zone.countyName, [
+              { text: `Fall & Mobility Risk Score: ${zone.deconditioningScore}/100`, color, bold: true },
+              {
+                text: `${zone.pctOver65}% age 65+ · ${zone.pctMobilityLimited}% with mobility challenges`,
+              },
+            ]),
+            TOOLTIP
+          )
+          .addTo(group);
+      }
+    }
+
+    if (activeLayers.has('geographic')) {
+      for (const cluster of layerData.geographic ?? []) {
+        const hasCritical = cluster.criticalCount > 0;
+        const icon = L.divIcon({
+          className: '',
+          iconSize: [40, 40],
+          iconAnchor: [20, 20],
+          html: `<div style="width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(8,145,178,0.2);border:1.5px ${hasCritical ? 'dashed #DC2626' : 'solid #0891B2'};color:#0E7490;font:700 13px system-ui,sans-serif">${escapeHtml(cluster.count)}</div>`,
+        });
+        L.marker([Number(cluster.lat), Number(cluster.lng)], { icon, interactive: true, keyboard: false })
+          .bindTooltip(
+            tip('Density Cluster', [
+              { text: `${cluster.count} care homes in region` },
+              {
+                text: `${cluster.criticalCount} critical violations`,
+                color: hasCritical ? '#DC2626' : undefined,
+              },
+            ]),
+            TOOLTIP
+          )
+          .addTo(group);
+      }
+    }
+
+    if (activeLayers.has('medical')) {
+      for (const provider of layerData.medical ?? []) {
+        const kind = MEDICAL[provider.providerType as keyof typeof MEDICAL] ?? MEDICAL.hospice;
+        const icon = L.icon({ iconUrl: kind.icon, iconSize: [24, 24], iconAnchor: [12, 12] });
+        const lines: Array<{ text: string; color?: string; bold?: boolean }> = [
+          {
+            text: `${provider.city}, ${provider.state}${provider.county ? ` · ${provider.county}` : ''}`,
+          },
+          { text: kind.label, color: kind.color, bold: true },
+        ];
+        if (provider.nonprofit) lines.push({ text: 'Non-Profit Provider', color: '#059669' });
+        L.marker([Number(provider.lat), Number(provider.lng)], { icon, keyboard: false })
+          .bindTooltip(tip(provider.name, lines), TOOLTIP)
+          .addTo(group);
+      }
+    }
+  }, [ready, activeLayers, layerData]);
+
+  // ── Buttons on top of the map ─────────────────────────────────────────────
+  const goHome = useCallback(() => {
+    mapRef.current?.setView([HOME_VIEW.lat, HOME_VIEW.lng], HOME_VIEW.zoom);
   }, []);
 
   const handleMyLocation = useCallback(() => {
@@ -568,187 +444,74 @@ export default function ComplianceMapCanvas({
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        goTo(pos.coords.latitude, pos.coords.longitude, 12);
+        mapRef.current?.setView([pos.coords.latitude, pos.coords.longitude], 12);
         setLocating(false);
       },
       () => setLocating(false),
       { timeout: 8000 }
     );
-  }, [goTo]);
-
-  const handleZoomOut = useCallback(() => {
-    goTo(CONUS_CENTER.lat, CONUS_CENTER.lng, CONUS_ZOOM);
-  }, [goTo]);
+  }, []);
 
   const handleReset = useCallback(() => {
     onReset();
-    goTo(CONUS_CENTER.lat, CONUS_CENTER.lng, CONUS_ZOOM);
-  }, [goTo, onReset]);
+    goHome();
+  }, [goHome, onReset]);
 
-  // Split properties by region
-  const akProperties = properties.filter((p) => p.state === 'AK');
-  const hiProperties = properties.filter((p) => p.state === 'HI');
-  const conusProperties = properties.filter((p) => p.state !== 'AK' && p.state !== 'HI');
-
-  const ownershipColorMap = new Map<string, string>();
-  if (activeLayers.has('ownership')) {
-    (layerData.ownership ?? []).forEach((chain: OwnershipChain) => {
-      chain.propertyIds.forEach((pid) => ownershipColorMap.set(pid, chain.accentColor));
-    });
-  }
-
-  const btnBase: React.CSSProperties = {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 6,
-    padding: '7px 12px',
-    borderRadius: 8,
-    fontSize: 14,
-    fontWeight: 600,
-    cursor: 'pointer',
-    border: '1.5px solid',
-    boxShadow: '0 1px 4px rgba(0,0,0,0.12)',
-    whiteSpace: 'nowrap',
-    transition: 'opacity 0.15s',
-    background: 'none',
-    fontFamily: 'system-ui, sans-serif',
-  };
-
-  // On mobile: buttons sit at bottom:8 (insets hidden).
-  // On desktop: buttons sit at bottom:125 to clear the stat inset panels.
-  const btnStackBottom = isMobile ? 8 : 125;
+  const button =
+    'flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border shadow-sm whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600';
 
   return (
-    <APIProvider apiKey={API_KEY} libraries={['places']}>
-      <div style={{ position: 'absolute', inset: 0 }}>
-        {/* ── Main CONUS map ── */}
-        <GoogleMap
-          id="conus-map"
-          style={{ width: '100%', height: '100%' }}
-          defaultCenter={CONUS_CENTER}
-          defaultZoom={CONUS_ZOOM}
-          gestureHandling="greedy"
-          disableDefaultUI={false}
-          mapTypeControl={false}
-          streetViewControl={false}
-          fullscreenControl={false}
-          zoomControl
-          restriction={CONUS_RESTRICTION}
-          styles={MAP_STYLES}
+    <div style={{ position: 'absolute', inset: 0 }}>
+      <div
+        ref={holderRef}
+        // zIndex 0 keeps the map's own layers underneath the page's panels and buttons
+        style={{ position: 'relative', zIndex: 0, width: '100%', height: '100%', background: '#eef2f6' }}
+        role="application"
+        aria-label="Map of care homes. Use the list and filters above to choose what is shown."
+      />
+
+      {failed && (
+        <div className="absolute inset-0 flex items-center justify-center bg-gray-50 z-10">
+          <p className="text-sm text-gray-700 px-6 text-center">
+            The map could not load. Please refresh the page to try again.
+          </p>
+        </div>
+      )}
+
+      {ready && (
+        <div
+          className="absolute right-3 flex flex-col items-end gap-1.5"
+          style={{ bottom: 30, zIndex: 20 }}
         >
-          {activeLayers.has('mobility') &&
-            (layerData.mobility ?? []).map((zone) => (
-              <MobilityMarker key={zone.fips} zone={zone} />
-            ))}
-
-          {activeLayers.has('geographic') &&
-            (layerData.geographic ?? []).map((cluster, i) => (
-              <DensityMarker key={i} cluster={cluster} />
-            ))}
-
-          {activeLayers.has('medical') &&
-            (layerData.medical ?? []).map((provider) => (
-              <MedicalMarker key={provider.id} provider={provider} />
-            ))}
-
-          {conusProperties.map((prop) => (
-            <FacilityMarker
-              key={prop.id}
-              property={prop}
-              selected={selectedId === prop.id}
-              onPinClick={handlePinClick}
-            />
-          ))}
-
-          <MapController
-            selectedId={selectedId}
-            properties={conusProperties}
-            onMapReady={handleMapReady}
-            focusTarget={focusTarget}
-          />
-        </GoogleMap>
-
-        {/* ── Overlay control buttons ── */}
-        {mapReady && (
-          <div
-            style={{
-              position: 'absolute',
-              bottom: btnStackBottom,
-              right: 12,
-              zIndex: 30,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 6,
-              alignItems: 'flex-end',
-              pointerEvents: 'auto',
-            }}
+          <button
+            onClick={handleMyLocation}
+            disabled={locating}
+            title="Zoom to my location"
+            className={`${button} bg-white border-gray-300 text-gray-700 ${locating ? 'opacity-70' : ''}`}
           >
+            <span aria-hidden="true">📍</span>
+            {locating ? 'Locating…' : 'My Location'}
+          </button>
+          <button
+            onClick={goHome}
+            title="Zoom out to see the whole country"
+            className={`${button} bg-blue-50 border-blue-300 text-blue-700`}
+          >
+            <span aria-hidden="true">🗺</span>
+            Zoom Out
+          </button>
+          {selectedId && (
             <button
-              onClick={handleMyLocation}
-              disabled={locating}
-              title="Zoom to my location"
-              style={{
-                ...btnBase,
-                background: '#ffffff',
-                borderColor: '#d1d5db',
-                color: '#374151',
-                opacity: locating ? 0.7 : 1,
-              }}
+              onClick={handleReset}
+              title="Deselect care home and reset view"
+              className={`${button} bg-orange-50 border-orange-200 text-orange-700`}
             >
-              <span style={{ fontSize: 14 }}>📍</span>
-              {locating ? 'Locating…' : 'My Location'}
+              <span aria-hidden="true">↺</span>
+              Reset View
             </button>
-
-            <button
-              onClick={handleZoomOut}
-              title="Zoom out to see all care homes"
-              style={{
-                ...btnBase,
-                background: '#EFF6FF',
-                borderColor: '#93c5fd',
-                color: '#1d4ed8',
-              }}
-            >
-              <span style={{ fontSize: 14 }}>🗺</span>
-              Zoom Out
-            </button>
-
-            {selectedId && (
-              <button
-                onClick={handleReset}
-                title="Deselect care home and reset view"
-                style={{
-                  ...btnBase,
-                  background: '#FFF7ED',
-                  borderColor: '#fed7aa',
-                  color: '#c2410c',
-                }}
-              >
-                <span style={{ fontSize: 14 }}>↺</span>
-                Reset View
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* ── AK + HI insets — hidden on mobile (too small to be useful) ── */}
-        {!isMobile && (
-          <>
-            <StatInset
-              label="AK"
-              properties={akProperties}
-              onPinClick={handlePinClick}
-              style={{ bottom: 8, left: 4, width: 148, height: 104 }}
-            />
-            <StatInset
-              label="HI"
-              properties={hiProperties}
-              onPinClick={handlePinClick}
-              style={{ bottom: 8, left: 158, width: 104, height: 84 }}
-            />
-          </>
-        )}
-      </div>
-    </APIProvider>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

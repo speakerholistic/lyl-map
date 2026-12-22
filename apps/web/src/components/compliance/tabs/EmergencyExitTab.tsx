@@ -2,9 +2,10 @@
 
 import { countCritical } from '@/lib/clientData';
 import { zipToState } from '@/lib/zipState';
+import { STATE_NAMES } from '@/data/stateBounds';
 import { useState } from 'react';
 import { AlertTriangle, ArrowRight, Shield, Loader2 } from 'lucide-react';
-import LocationAutocomplete from '@/components/LocationAutocomplete';
+import LocationAutocomplete, { extractState } from '@/components/LocationAutocomplete';
 import { SHOP_URL } from '@/lib/kajabi';
 
 const careOptions = [
@@ -22,13 +23,15 @@ export default function EmergencyExitTab() {
   const [searched, setSearched] = useState(false);
   const [loading, setLoading] = useState(false);
   const [violationCount, setViolationCount] = useState(0);
+  const [pickedState, setPickedState] = useState('');
 
   const handleSearch = async () => {
     if (!location.trim()) return;
     setLoading(true);
     try {
       // Zip code → state, then count from our saved monthly file (no server call)
-      const state = zipToState(location.replace(/\D/g, '').slice(0, 5));
+      const zip = location.replace(/\D/g, '').slice(0, 5);
+      const state = pickedState || (zip.length === 5 ? zipToState(zip) : null) || extractState(location);
       setViolationCount(state ? await countCritical(state) : 0);
     } catch {
       setViolationCount(0);
@@ -66,13 +69,17 @@ export default function EmergencyExitTab() {
       <div className="flex flex-col gap-3">
         <div>
           <label className="block text-xs font-medium text-gray-500 mb-1.5">
-            City or area where you are right now
+            State or ZIP code where you are right now
           </label>
           <LocationAutocomplete
             value={location}
             onChange={setLocation}
             onSelect={setLocation}
-            placeholder="Type a city — e.g. New York City"
+            onStateDetected={(st) => {
+              setPickedState(st);
+              setLocation(STATE_NAMES[st] ?? st);
+            }}
+            placeholder="Type your state or ZIP code"
             label="City or location search"
             className="w-full pr-3 py-3 text-base md:text-sm text-gray-900 bg-white border border-gray-200 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           />

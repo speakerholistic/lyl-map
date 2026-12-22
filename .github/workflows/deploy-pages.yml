@@ -61,9 +61,6 @@ jobs:
           NEXT_TELEMETRY_DISABLED: '1'
           # "/lyl-map" on the default github.io address, empty on a custom domain
           NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
-          # Browser key for Google Maps. Add it under
-          # Settings > Secrets and variables > Actions as GOOGLE_MAPS_API_KEY.
-          NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
           NEXT_PUBLIC_SHOP_URL: https://www.loveyourlongevity.com/store
           NEXT_PUBLIC_KAJABI_LIBRARY_URL: https://www.loveyourlongevity.com/library
           NEXT_PUBLIC_KAJABI_ALERTS_URL: https://www.loveyourlongevity.com/free-map-landing-page#section-1782586003836
@@ -79,8 +76,22 @@ jobs:
           # not use them, so they are left out of the plain-file build.
           rm -rf src/app/api src/app/admin src/app/account
           yarn build
-          test -f out/map.html
+          test -f out/map/index.html
           touch out/.nojekyll
+
+      # Opens the finished site in a real browser and checks that every layer,
+      # the pins, the profiles and the search work. A failure stops the publish.
+      - name: Test the finished site in a browser
+        working-directory: apps/web
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/smoke" && cd "$RUNNER_TEMP/smoke"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund puppeteer-core@23
+          cd "$GITHUB_WORKSPACE/apps/web"
+          CHROME_PATH="$(which google-chrome || which chromium-browser || which chromium)" \
+          PUPPETEER_DIR="$RUNNER_TEMP/smoke" node scripts/smoke-test.mjs
 
       - uses: actions/upload-pages-artifact@v3
         with:

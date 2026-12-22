@@ -1,7 +1,6 @@
 'use client';
 
-import { useState, useCallback, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import {
   Shield,
   ExternalLink,
@@ -37,7 +36,7 @@ import PropertyProfilePanel from '@/components/compliance/PropertyProfilePanel';
 import ComparisonGrid from '@/components/compliance/ComparisonGrid';
 import EmailOptIn from '@/components/compliance/EmailOptIn';
 import MapLayerControls from '@/components/compliance/MapLayerControls';
-import LocationAutocomplete from '@/components/LocationAutocomplete';
+import LocationAutocomplete, { type LocationOption } from '@/components/LocationAutocomplete';
 import TriageWizard from '@/components/compliance/TriageWizard';
 import type { FocusTarget } from '@/components/compliance/ComplianceMapCanvas';
 import {
@@ -332,6 +331,13 @@ function isMapLayer(v: string | null): v is MapLayer {
 
 const US_STATES = STATE_CODES_BY_NAME;
 
+/** "ATLANTA" → "Atlanta" for display (data from some sources is all capitals). */
+function toTitle(text: string): string {
+  return text === text.toUpperCase()
+    ? text.toLowerCase().replace(/(^|[\s-])([a-z])/g, (_, a, b) => a + b.toUpperCase())
+    : text;
+}
+
 interface FetchResult {
   /** cms = live CMS API, snapshot = static copy of CMS data, db = saved copy, none = nothing loaded */
   source: 'cms' | 'snapshot' | 'db' | 'none' | 'mock';
@@ -411,7 +417,7 @@ function StepTransition({
 export default function MapPage() {
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  // committedCity only updates when the user *selects* from the Google dropdown,
+  // committedCity only updates when the user *selects* from the suggestion list,
   // not on every keystroke — used as the stable query key for data fetching
   const [committedCity, setCommittedCity] = useState('');
   const [stateFilter, setStateFilter] = useState('');
@@ -422,7 +428,6 @@ export default function MapPage() {
   const [showTour, setShowTour] = useState(false);
   // Tracks where the map should auto-fly (state center or city centroid)
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(null);
-  const router = useRouter();
   // True once ?state= has been read from the URL, so we don't overwrite it first
   const [urlLoaded, setUrlLoaded] = useState(false);
 
@@ -479,10 +484,14 @@ export default function MapPage() {
     if (layerParam) params.set('layer', layerParam);
     else params.delete('layer');
     const qs = params.toString();
-    router.replace(`${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`, {
-      scroll: false,
-    });
-  }, [stateFilter, mapLayer, urlLoaded, router]);
+    // Update the address bar in place. (The path already includes any site
+    // sub-folder, so it must not go through the router, which would add it again.)
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`
+    );
+  }, [stateFilter, mapLayer, urlLoaded]);
 
   // ── Fit the map to the selected state; "All states" returns to the US view ─
   useEffect(() => {
@@ -604,6 +613,30 @@ export default function MapPage() {
   };
 
   const allProperties = canFetch ? (fetchResult?.properties ?? []) : [];
+
+  // Suggestions for the search box: the cities and homes in the data already loaded
+  const searchOptions = useMemo<LocationOption[]>(() => {
+    // (`Map` in this file is the map icon, so name the built-in one explicitly)
+    const cities = new globalThis.Map<string, { label: string; count: number }>();
+    for (const p of allProperties) {
+      const key = p.city.trim().toLowerCase();
+      if (!key) continue;
+      const hit = cities.get(key);
+      if (hit) hit.count++;
+      else cities.set(key, { label: toTitle(p.city.trim()), count: 1 });
+    }
+    const cityOptions = [...cities.values()]
+      .sort((a, b) => a.label.localeCompare(b.label))
+      .map((c) => ({
+        label: c.label,
+        detail: `${c.count.toLocaleString()} listed in this city`,
+      }));
+    const homeOptions = allProperties.map((p) => ({
+      label: p.name,
+      detail: `${toTitle(p.city)}, ${p.state}`,
+    }));
+    return [...cityOptions, ...homeOptions];
+  }, [allProperties]);
   const dataSource = canFetch ? (fetchResult?.source ?? 'none') : 'none';
   const loadError = canFetch && !isLoading ? fetchResult?.error : undefined;
   const hasCmsData = dataSource === 'cms' || dataSource === 'snapshot' || dataSource === 'db';
@@ -778,8 +811,12 @@ export default function MapPage() {
                 setStateFilter(state);
                 setCommittedCity('');
               }}
-              placeholder="City, care home or state..."
-              label="Search care homes by city or name"
+              options={searchOptions}
+              region={mapLayer === 'canada' ? 'canada' : 'us'}
+              placeholder={
+                stateFilter ? 'Type a city or the name of a home' : 'Type a state, city or home name'
+              }
+              label="Search by state, city or name"
               className="w-full pr-3 py-2.5 text-base text-gray-900 bg-gray-50 border border-gray-300 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
             />
           </div>
