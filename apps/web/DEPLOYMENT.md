@@ -1,4 +1,63 @@
-# LYL Map — Netlify Deployment Guide
+# LYL Map: how it is hosted and kept up to date
+
+_Updated December 2026. This replaces the older Netlify guide, which is kept further down for reference only._
+
+## Where everything lives
+
+| What | Where |
+|---|---|
+| The public map | https://map.loveyourlongevity.com/map (GitHub Pages) |
+| Code and saved data | This repository, branch `main` |
+| The Kajabi page that shows the map | "FREE MAP LANDING PAGE", in a Custom Code block (an iframe) |
+| The `map` address | Kajabi > Settings > Domain > DNS Settings: CNAME `map` to `speakerholistic.github.io` |
+
+The map is plain files. There is no server, no database and no map key. The
+street map is OpenStreetMap, drawn with Leaflet (served from `public/vendor/leaflet`).
+
+## How the data stays current
+
+The workflow **Monthly map data refresh** runs on the 9th of each month. It
+downloads the official files, saves them under `apps/web/public/data`, commits
+them, and then publishes the site.
+
+| Layer | Source | Folder |
+|---|---|---|
+| Skilled Nursing | Centers for Medicare & Medicaid Services | `cms` |
+| Care Homes (California) | California Department of Social Services | `carehomes` |
+| Hospice | Centers for Medicare & Medicaid Services, California Department of Public Health | `hospice` |
+| Canada | Statistics Canada, Manitoba Health | `canada` |
+
+Visitors never trigger a download from any of these sources. They only read the saved files.
+
+## How publishing works
+
+The workflow **Publish map to GitHub Pages** runs when `main` changes, after
+each data refresh, or from its "Run workflow" button. It will not publish
+unless all of these pass:
+
+1. `scripts/check-data.mjs`: every layer's saved data is present and complete.
+2. The site builds.
+3. `scripts/smoke-test.mjs`: the finished site is opened in a real browser and
+   every layer, pin profile, the search and the phone layout are checked.
+
+If any step fails, the previous version of the site stays online. Open the
+failed run under the **Actions** tab to see which check failed.
+
+## Doing things by hand
+
+- **Refresh the data now:** Actions > Monthly map data refresh > Run workflow.
+- **Publish again without new data:** Actions > Publish map to GitHub Pages > Run workflow.
+- **Go back to an earlier version:** revert the commit on `main`; the publish runs by itself.
+
+## Netlify
+
+The old Netlify project (`lylmap`) is no longer what visitors see. It can be
+switched off once this setup has run cleanly for a while. Nothing on the public
+site depends on it.
+
+---
+
+# Older guide (Netlify, no longer used)
 
 ## Prerequisites
 - Netlify account (free tier works fine)
