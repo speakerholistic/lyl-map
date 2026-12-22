@@ -56,7 +56,7 @@ const statusConfig = {
 
 export default function PropertyProfilePanel({ property, onClose }: Props) {
   // Care Homes and Hospice have their own fields and official record links
-  if (property.layer === 'carehomes' || property.layer === 'hospice')
+  if (property.layer === 'carehomes' || property.layer === 'hospice' || property.layer === 'canada')
     return <LayerProfilePanel property={property} onClose={onClose} />;
 
   const sc = statusConfig[property.status];
