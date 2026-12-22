@@ -4,6 +4,7 @@
  *   ?layer=snf        skilled nursing (default)
  *   ?layer=carehomes  California care homes
  *   ?layer=hospice    hospices
+ *   ?layer=canada     Canadian nursing and residential care locations (state = province code)
  *   ?state=XX         required to load records
  *
  * The saved files (public/data/<layer>/<STATE>.json) are refreshed once a
@@ -18,6 +19,7 @@ import { loadLayerState, parseLayer } from '@/lib/server/layers';
 
 const LOAD_ERROR = 'We could not load this data right now. Please try again in a few minutes.';
 const CHOOSE_STATE = 'Choose a state to load the map.';
+const CHOOSE_PROVINCE = 'Choose a province or territory to load the map.';
 const CA_ONLY = 'Care home data is available for California only right now.';
 
 export async function GET(request: Request) {
@@ -31,7 +33,13 @@ export async function GET(request: Request) {
   }
 
   if (!state || !/^[A-Z]{2}$/.test(state))
-    return Response.json({ source: 'none', layer, properties: [], count: 0, note: CHOOSE_STATE });
+    return Response.json({
+      source: 'none',
+      layer,
+      properties: [],
+      count: 0,
+      note: layer === 'canada' ? CHOOSE_PROVINCE : CHOOSE_STATE,
+    });
 
   if (layer === 'carehomes' && state !== 'CA')
     return Response.json({ source: 'none', layer, properties: [], count: 0, note: CA_ONLY });
@@ -57,7 +65,14 @@ export async function GET(request: Request) {
         properties: data.properties,
         count: data.properties.length,
         dataDate: data.dataDate,
-        ...(data.available ? {} : { note: 'No saved data for this state yet.' }),
+        ...(data.available
+          ? {}
+          : {
+              note:
+                layer === 'canada'
+                  ? 'No saved locations for this province or territory yet.'
+                  : 'No saved data for this state yet.',
+            }),
       },
       {
         headers: data.available
