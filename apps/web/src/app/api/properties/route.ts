@@ -65,6 +65,7 @@ export async function GET(request: Request) {
         properties: data.properties,
         count: data.properties.length,
         dataDate: data.dataDate,
+        ...(data.source ? { sourceName: data.source } : {}),
         ...(data.available
           ? {}
           : {
