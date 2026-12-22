@@ -145,9 +145,18 @@ function pinLook(p: Property): PinLook {
   return { shape: 'circle', color: '#16a34a', label: '● Clean Record', rank: 1 };
 }
 
-function pinStyle(look: PinLook, selected: boolean) {
+/** Smaller pins when zoomed out, so a whole state is readable; full size up close. */
+function baseRadius(zoom: number): number {
+  if (zoom <= 5) return 5;
+  if (zoom === 6) return 6.5;
+  if (zoom === 7) return 8;
+  if (zoom === 8) return 9.5;
+  return 11;
+}
+
+function pinStyle(look: PinLook, selected: boolean, zoom = 9) {
   return {
-    radius: selected ? 15 : 11,
+    radius: selected ? Math.max(baseRadius(zoom) + 4, 13) : baseRadius(zoom),
     fillColor: look.color,
     fillOpacity: 1,
     color: selected ? '#111827' : '#ffffff',
@@ -248,6 +257,13 @@ export default function ComplianceMapCanvas({
             '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
         }).addTo(map);
         map.on('click', () => map.scrollWheelZoom.enable());
+        // Resize the pins to suit the new zoom level
+        map.on('zoomend', () => {
+          const zoom = map.getZoom();
+          pinsRef.current.forEach(({ marker, look }, id) => {
+            marker.setRadius(pinStyle(look, id === selectedRef.current, zoom).radius);
+          });
+        });
         map.on('mouseout', () => map.scrollWheelZoom.disable());
 
         rendererRef.current = L.canvas({ padding: 0.5, tolerance: 6 });
@@ -297,7 +313,7 @@ export default function ComplianceMapCanvas({
         renderer: rendererRef.current,
         shape: look.shape,
         bubblingMouseEvents: false,
-        ...pinStyle(look, selected),
+        ...pinStyle(look, selected, mapRef.current?.getZoom()),
       });
       marker.bindTooltip(
         () =>
@@ -324,17 +340,18 @@ export default function ComplianceMapCanvas({
     if (!ready) return;
     const previous = selectedRef.current ? pinsRef.current.get(selectedRef.current) : undefined;
     if (previous) {
-      previous.marker.setStyle(pinStyle(previous.look, false));
-      previous.marker.setRadius(pinStyle(previous.look, false).radius);
+      const zoom = mapRef.current?.getZoom();
+      previous.marker.setStyle(pinStyle(previous.look, false, zoom));
+      previous.marker.setRadius(pinStyle(previous.look, false, zoom).radius);
     }
     selectedRef.current = selectedId;
     const next = selectedId ? pinsRef.current.get(selectedId) : undefined;
     if (next) {
-      next.marker.setStyle(pinStyle(next.look, true));
-      next.marker.setRadius(pinStyle(next.look, true).radius);
-      next.marker.bringToFront();
       const map = mapRef.current;
       map.setView(next.marker.getLatLng(), Math.max(map.getZoom(), 13));
+      next.marker.setStyle(pinStyle(next.look, true, map.getZoom()));
+      next.marker.setRadius(pinStyle(next.look, true, map.getZoom()).radius);
+      next.marker.bringToFront();
     }
   }, [ready, selectedId]);
 
