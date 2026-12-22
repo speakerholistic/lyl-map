@@ -1,7 +1,6 @@
 'use client';
 
-import { useState, useCallback, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import {
   Shield,
   ExternalLink,
@@ -24,18 +23,26 @@ import { useQuery } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
 import type { Property, ComplianceStatus, MapLayer } from '@/data/mockProperties';
 import type { LayerId, LayerData } from '@/data/layerTypes';
-import { careHome } from '@/lib/layerMapping';
+import {
+  loadGeographic,
+  loadLayer,
+  loadMedical,
+  loadMobility,
+  loadOwnership,
+  loadRegulatory,
+} from '@/lib/clientData';
 import UrgencyBanner from '@/components/compliance/UrgencyBanner';
 import PropertyProfilePanel from '@/components/compliance/PropertyProfilePanel';
 import ComparisonGrid from '@/components/compliance/ComparisonGrid';
 import EmailOptIn from '@/components/compliance/EmailOptIn';
 import MapLayerControls from '@/components/compliance/MapLayerControls';
-import LocationAutocomplete from '@/components/LocationAutocomplete';
+import LocationAutocomplete, { type LocationOption } from '@/components/LocationAutocomplete';
 import TriageWizard from '@/components/compliance/TriageWizard';
 import type { FocusTarget } from '@/components/compliance/ComplianceMapCanvas';
 import {
   STATE_BOUNDS,
-  STATE_CODES,
+  STATE_CODES_BY_NAME,
+  STATE_NAMES,
   isStateCode,
   PROVINCE_BOUNDS,
   PROVINCE_CODES,
@@ -52,7 +59,7 @@ function MapLoadingState() {
   return (
     <div className="w-full h-full bg-gray-50 flex flex-col items-center justify-center gap-2">
       <Loader2 className="text-blue-400 animate-spin" size={28} />
-      <p className="text-sm text-gray-400">Loading compliance data...</p>
+      <p className="text-sm text-gray-500">Loading compliance data...</p>
     </div>
   );
 }
@@ -133,7 +140,7 @@ function TourModal({ onClose }: { onClose: () => void }) {
                 {current.icon}
               </div>
               <div>
-                <p className="text-xs text-gray-400 font-medium">
+                <p className="text-xs text-gray-500 font-medium">
                   Step {step + 1} of {TOUR_STEPS.length}
                 </p>
                 <h2 className="text-base font-bold text-gray-900">{current.title}</h2>
@@ -141,7 +148,7 @@ function TourModal({ onClose }: { onClose: () => void }) {
             </div>
             <button
               onClick={onClose}
-              className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors text-gray-400 hover:text-gray-600"
+              className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors text-gray-500 hover:text-gray-600"
               aria-label="Close guide"
             >
               <X size={16} />
@@ -232,7 +239,7 @@ function TourModal({ onClose }: { onClose: () => void }) {
 
           <button
             onClick={onClose}
-            className="w-full mt-2 text-xs text-gray-400 hover:text-gray-600 transition-colors py-1"
+            className="w-full mt-2 text-xs text-gray-500 hover:text-gray-600 transition-colors py-1"
           >
             Skip tutorial
           </button>
@@ -322,7 +329,14 @@ function isMapLayer(v: string | null): v is MapLayer {
   return v === 'carehomes' || v === 'snf' || v === 'hospice' || v === 'canada';
 }
 
-const US_STATES = STATE_CODES;
+const US_STATES = STATE_CODES_BY_NAME;
+
+/** "ATLANTA" → "Atlanta" for display (data from some sources is all capitals). */
+function toTitle(text: string): string {
+  return text === text.toUpperCase()
+    ? text.toLowerCase().replace(/(^|[\s-])([a-z])/g, (_, a, b) => a + b.toUpperCase())
+    : text;
+}
 
 interface FetchResult {
   /** cms = live CMS API, snapshot = static copy of CMS data, db = saved copy, none = nothing loaded */
@@ -351,43 +365,13 @@ function formatDataDate(d?: string): string | null {
 const LOAD_ERROR_MESSAGE =
   'We could not load this data right now. Please try again in a few minutes.';
 
-/**
- * California has well over 10,000 licensed care homes. That is too large to
- * pass through the API, so this layer reads our saved file straight from the
- * site's own static storage (still no outside data source).
- */
-async function fetchCareHomes(): Promise<FetchResult> {
-  const res = await fetch('/data/carehomes/CA.json');
-  if (res.status === 404)
-    return { source: 'none', layer: 'carehomes', properties: [], note: 'No saved data for this state yet.' };
-  if (!res.ok) throw new Error(`care homes ${res.status}`);
-  const json = (await res.json()) as { dataDate?: string; facilities?: unknown[] };
-  const properties = (json.facilities ?? []).map((f) => careHome(f));
-  return { source: 'snapshot', layer: 'carehomes', properties, dataDate: json.dataDate };
-}
-
+/** Reads the saved monthly file for this layer and state. No server, no outside data source. */
 async function fetchProperties(state: string, layer: MapLayer): Promise<FetchResult> {
   try {
-    if (layer === 'carehomes' && state === 'CA') return await fetchCareHomes();
-    const params = new URLSearchParams();
-    if (state) params.set('state', state);
-    params.set('layer', layer);
-    const res = await fetch(`/api/properties?${params.toString()}`);
-    const json = (await res.json().catch(() => null)) as FetchResult | null;
-    if (!res.ok || !json || json.error || !Array.isArray(json.properties)) {
-      return { source: 'none', properties: [], error: json?.error ?? LOAD_ERROR_MESSAGE };
-    }
-    return json;
+    return await loadLayer(layer, state);
   } catch {
     return { source: 'none', properties: [], error: LOAD_ERROR_MESSAGE };
   }
-}
-
-async function fetchLayer<T>(endpoint: string, state: string): Promise<T> {
-  const params = state ? `?state=${state}` : '';
-  const res = await fetch(`/api/layers/${endpoint}${params}`);
-  if (!res.ok) throw new Error(`Layer fetch failed: ${endpoint}`);
-  return res.json();
 }
 
 // ─── Step transition banner ────────────────────────────────────────────────────
@@ -433,7 +417,7 @@ function StepTransition({
 export default function MapPage() {
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  // committedCity only updates when the user *selects* from the Google dropdown,
+  // committedCity only updates when the user *selects* from the suggestion list,
   // not on every keystroke — used as the stable query key for data fetching
   const [committedCity, setCommittedCity] = useState('');
   const [stateFilter, setStateFilter] = useState('');
@@ -444,7 +428,6 @@ export default function MapPage() {
   const [showTour, setShowTour] = useState(false);
   // Tracks where the map should auto-fly (state center or city centroid)
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(null);
-  const router = useRouter();
   // True once ?state= has been read from the URL, so we don't overwrite it first
   const [urlLoaded, setUrlLoaded] = useState(false);
 
@@ -501,10 +484,14 @@ export default function MapPage() {
     if (layerParam) params.set('layer', layerParam);
     else params.delete('layer');
     const qs = params.toString();
-    router.replace(`${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`, {
-      scroll: false,
-    });
-  }, [stateFilter, mapLayer, urlLoaded, router]);
+    // Update the address bar in place. (The path already includes any site
+    // sub-folder, so it must not go through the router, which would add it again.)
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`
+    );
+  }, [stateFilter, mapLayer, urlLoaded]);
 
   // ── Fit the map to the selected state; "All states" returns to the US view ─
   useEffect(() => {
@@ -568,39 +555,35 @@ export default function MapPage() {
 
   const { data: geoData, isFetching: geoLoading } = useQuery({
     queryKey: ['layer-geographic', stateFilter],
-    queryFn: () => fetchLayer<{ clusters: LayerData['geographic'] }>('geographic', stateFilter),
+    queryFn: () => loadGeographic(stateFilter),
     enabled: activeLayers.has('geographic'),
     staleTime: 10 * 60 * 1000,
   });
 
   const { data: regData, isFetching: regLoading } = useQuery({
     queryKey: ['layer-regulatory', stateFilter],
-    queryFn: () => fetchLayer<{ records: LayerData['regulatory'] }>('regulatory', stateFilter),
+    queryFn: () => loadRegulatory(stateFilter),
     enabled: activeLayers.has('regulatory'),
     staleTime: 10 * 60 * 1000,
   });
 
   const { data: ownData, isFetching: ownLoading } = useQuery({
     queryKey: ['layer-ownership', stateFilter],
-    queryFn: () => fetchLayer<{ chains: LayerData['ownership'] }>('ownership', stateFilter),
+    queryFn: () => loadOwnership(stateFilter),
     enabled: activeLayers.has('ownership'),
     staleTime: 10 * 60 * 1000,
   });
 
   const { data: mobData, isFetching: mobLoading } = useQuery({
     queryKey: ['layer-mobility', stateFilter],
-    queryFn: () => fetchLayer<{ zones: LayerData['mobility'] }>('mobility', stateFilter),
+    queryFn: () => loadMobility(stateFilter),
     enabled: activeLayers.has('mobility'),
     staleTime: 15 * 60 * 1000,
   });
 
   const { data: medData, isFetching: medLoading } = useQuery({
     queryKey: ['layer-medical', stateFilter],
-    queryFn: () =>
-      fetchLayer<{ providers: LayerData['medical']; counts: Record<string, number> }>(
-        'medical',
-        stateFilter
-      ),
+    queryFn: () => loadMedical(stateFilter),
     enabled: activeLayers.has('medical'),
     staleTime: 10 * 60 * 1000,
   });
@@ -630,6 +613,30 @@ export default function MapPage() {
   };
 
   const allProperties = canFetch ? (fetchResult?.properties ?? []) : [];
+
+  // Suggestions for the search box: the cities and homes in the data already loaded
+  const searchOptions = useMemo<LocationOption[]>(() => {
+    // (`Map` in this file is the map icon, so name the built-in one explicitly)
+    const cities = new globalThis.Map<string, { label: string; count: number }>();
+    for (const p of allProperties) {
+      const key = p.city.trim().toLowerCase();
+      if (!key) continue;
+      const hit = cities.get(key);
+      if (hit) hit.count++;
+      else cities.set(key, { label: toTitle(p.city.trim()), count: 1 });
+    }
+    const cityOptions = [...cities.values()]
+      .sort((a, b) => a.label.localeCompare(b.label))
+      .map((c) => ({
+        label: c.label,
+        detail: `${c.count.toLocaleString()} listed in this city`,
+      }));
+    const homeOptions = allProperties.map((p) => ({
+      label: p.name,
+      detail: `${toTitle(p.city)}, ${p.state}`,
+    }));
+    return [...cityOptions, ...homeOptions];
+  }, [allProperties]);
   const dataSource = canFetch ? (fetchResult?.source ?? 'none') : 'none';
   const loadError = canFetch && !isLoading ? fetchResult?.error : undefined;
   const hasCmsData = dataSource === 'cms' || dataSource === 'snapshot' || dataSource === 'db';
@@ -695,7 +702,7 @@ export default function MapPage() {
       {showTour && <TourModal onClose={closeTour} />}
 
       {/* ── Top nav ── */}
-      <header className="bg-white border-b border-gray-200 px-4 md:px-6 py-3 flex items-center justify-between flex-shrink-0 z-20">
+      <header className="bg-white border-b border-gray-200 px-3 md:px-6 py-3 flex flex-wrap items-center justify-between gap-y-2 flex-shrink-0 z-20">
         <div className="flex items-center gap-2.5">
           <a
             href="https://www.loveyourlongevity.com"
@@ -716,7 +723,7 @@ export default function MapPage() {
           <div className="w-7 h-7 bg-[#2563EB] rounded-lg flex items-center justify-center flex-shrink-0">
             <Shield size={14} className="text-white" />
           </div>
-          <span className="text-sm md:text-base font-semibold text-gray-900">LYL Map</span>
+          <span className="text-sm md:text-base font-semibold text-gray-900 whitespace-nowrap">LYL Map</span>
           <span className="hidden sm:inline-flex items-center gap-1 bg-blue-50 text-blue-600 border border-blue-100 rounded-full px-2.5 py-0.5 text-xs font-medium">
             Free Public Access
           </span>
@@ -753,7 +760,7 @@ export default function MapPage() {
           </button>
           <a
             href="#alerts"
-            className="inline-flex items-center gap-1.5 bg-[#EFF6FF] text-blue-600 border border-blue-100 rounded-full px-3 py-1.5 text-xs font-medium hover:bg-blue-100 transition-colors"
+            className="inline-flex items-center gap-1.5 bg-[#EFF6FF] text-blue-700 border border-blue-100 rounded-full px-3 py-1.5 text-xs font-medium hover:bg-blue-100 transition-colors whitespace-nowrap"
           >
             Free Alerts
           </a>
@@ -769,7 +776,7 @@ export default function MapPage() {
       >
         {/* Layer toggle: which kind of care to show */}
         <div
-          className="flex items-center gap-1 overflow-x-auto"
+          className="flex flex-wrap items-center gap-1.5"
           role="group"
           aria-label="Choose the type of care to show on the map"
         >
@@ -779,7 +786,7 @@ export default function MapPage() {
               type="button"
               onClick={() => changeLayer(id)}
               aria-pressed={mapLayer === id}
-              className={`px-3.5 py-2 text-sm rounded-lg font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 ${
+              className={`px-4 py-2.5 text-base rounded-lg font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 ${
                 mapLayer === id
                   ? 'bg-[#2563EB] text-white'
                   : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -790,9 +797,9 @@ export default function MapPage() {
           ))}
         </div>
 
-        {/* Row 1: Search + State + Clear */}
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1 min-w-0">
+        {/* Row 1: Search + State + Clear (search takes its own line on phones) */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative basis-full sm:basis-0 flex-1 min-w-0">
             <LocationAutocomplete
               value={searchQuery}
               onChange={setSearchQuery}
@@ -804,14 +811,18 @@ export default function MapPage() {
                 setStateFilter(state);
                 setCommittedCity('');
               }}
-              placeholder="City, care home or state..."
-              label="Search care homes by city or name"
-              className="w-full pr-3 py-2 text-xs text-gray-900 bg-gray-50 border border-gray-200 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+              options={searchOptions}
+              region={mapLayer === 'canada' ? 'canada' : 'us'}
+              placeholder={
+                stateFilter ? 'Type a city or the name of a home' : 'Type a state, city or home name'
+              }
+              label="Search by state, city or name"
+              className="w-full pr-3 py-2.5 text-base text-gray-900 bg-gray-50 border border-gray-300 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
             />
           </div>
 
           {/* State dropdown — pulses until the user makes their first selection */}
-          <div className="relative flex-shrink-0">
+          <div className="relative flex-1 sm:flex-none">
             {!hasUserInput && (
               <span
                 className="state-pulse-ring"
@@ -843,11 +854,11 @@ export default function MapPage() {
                     }
                   : {}
               }
-              className="py-2 pl-2.5 pr-6 text-xs text-gray-700 bg-gray-50 border border-gray-200 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer"
+              className="py-2.5 pl-3 pr-7 text-sm text-gray-800 bg-gray-50 border border-gray-300 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer w-full sm:w-auto"
             >
               {mapLayer === 'canada' ? (
                 <>
-                  <option value="">{stateFilter ? 'All provinces' : 'Province ▾'}</option>
+                  <option value="">{stateFilter ? 'All provinces' : 'Choose a province'}</option>
                   {PROVINCE_CODES.map((s) => (
                     <option key={s} value={s}>
                       {PROVINCE_NAMES[s]}
@@ -856,10 +867,10 @@ export default function MapPage() {
                 </>
               ) : (
                 <>
-                  <option value="">{stateFilter ? 'All states' : 'State ▾'}</option>
+                  <option value="">{stateFilter ? 'All states' : 'Choose a state'}</option>
                   {US_STATES.map((s) => (
                     <option key={s} value={s}>
-                      {s}
+                      {STATE_NAMES[s] ?? s}
                     </option>
                   ))}
                 </>
@@ -884,9 +895,9 @@ export default function MapPage() {
         </div>
 
         {/* Row 2: Status filters + data source badge */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+        <div className="flex flex-wrap items-center gap-2 pb-0.5">
           <div
-            className="flex items-center gap-1 flex-shrink-0"
+            className="flex flex-wrap items-center gap-1.5"
             role="group"
             aria-label="Filter by compliance status"
           >
@@ -895,7 +906,7 @@ export default function MapPage() {
                 key={f.value}
                 onClick={() => setStatusFilter(f.value)}
                 aria-pressed={statusFilter === f.value}
-                className={`px-2.5 py-1.5 text-xs rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 whitespace-nowrap ${
+                className={`px-3 py-2 text-sm rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 whitespace-nowrap ${
                   statusFilter === f.value
                     ? 'bg-gray-900 text-white'
                     : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
@@ -909,12 +920,12 @@ export default function MapPage() {
           <div className="ml-auto flex items-center gap-2 flex-shrink-0">
             {isLoading && <Loader2 size={12} className="text-blue-500 animate-spin" />}
             {canFetch && !loadError && (
-              <span className="text-xs text-gray-400 whitespace-nowrap">
+              <span className="text-sm font-medium text-gray-700 whitespace-nowrap">
                 {matchedProperties.length.toLocaleString()} found
               </span>
             )}
             {!canFetch && (
-              <span className="text-xs text-gray-400 italic whitespace-nowrap hidden sm:block">
+              <span className="text-xs text-gray-500 italic whitespace-nowrap hidden sm:block">
                 {mapLayer === 'canada' ? 'Select a province' : 'Select a state or city'}
               </span>
             )}
@@ -935,11 +946,11 @@ export default function MapPage() {
       </div>
 
       {/* ── Legend bar ── */}
-      <div className="hidden sm:flex bg-white border-b border-gray-200 px-4 md:px-6 py-2 items-center gap-3 flex-shrink-0">
-        <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Legend</span>
+      <div className="hidden sm:flex flex-wrap bg-white border-b border-gray-200 px-4 md:px-6 py-2 items-center gap-x-3 gap-y-1 flex-shrink-0">
+        <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Legend</span>
         <span className="text-gray-200">|</span>
         {legendItems.map((item) => (
-          <span key={item.label} className="inline-flex items-center gap-1.5 text-xs text-gray-600">
+          <span key={item.label} className="inline-flex items-center gap-1.5 text-sm text-gray-700">
             <span className={`text-base leading-none ${item.color}`} aria-hidden="true">
               {item.shape}
             </span>
@@ -963,7 +974,7 @@ export default function MapPage() {
           </>
         )}
         {hasCmsData && (
-          <span className="ml-auto text-xs text-gray-400 hidden md:block">{sourceLabel}</span>
+          <span className="ml-auto text-xs text-gray-500 hidden md:block">{sourceLabel}</span>
         )}
       </div>
 
@@ -1093,7 +1104,7 @@ export default function MapPage() {
                   search bar above
                 </p>
               </div>
-              <p className="text-xs text-gray-400 leading-relaxed">
+              <p className="text-xs text-gray-500 leading-relaxed">
                 Or type a city name in the search box and pick it from the suggestions. Pins for{' '}
                 {layerCfg.noun} will appear once you select a location.
               </p>
@@ -1114,24 +1125,24 @@ export default function MapPage() {
             <span className="text-sm font-semibold text-blue-600">
               {matchedProperties.length.toLocaleString()}
             </span>
-            <p className="text-[10px] text-gray-400">Locations, not rated</p>
+            <p className="text-xs text-gray-500">Locations, not rated</p>
           </div>
         )}
         {hasUserInput && !layerCfg.unrated && (
           <div className="absolute bottom-3 left-3 bg-white/95 backdrop-blur border border-gray-200 rounded-xl px-3 py-2 flex items-center gap-3 z-10 shadow-sm">
             <div className="text-center">
               <span className="text-sm font-semibold text-green-600">{cleanCount}</span>
-              <p className="text-[10px] text-gray-400">{layerCfg.statusLabels[0]}</p>
+              <p className="text-xs text-gray-500">{layerCfg.statusLabels[0]}</p>
             </div>
             <div className="w-px h-7 bg-gray-200" />
             <div className="text-center">
               <span className="text-sm font-semibold text-yellow-600">{warningCount}</span>
-              <p className="text-[10px] text-gray-400">{layerCfg.statusLabels[1]}</p>
+              <p className="text-xs text-gray-500">{layerCfg.statusLabels[1]}</p>
             </div>
             <div className="w-px h-7 bg-gray-200" />
             <div className="text-center">
               <span className="text-sm font-semibold text-red-600">{criticalCount}</span>
-              <p className="text-[10px] text-gray-400">{layerCfg.statusLabels[2]}</p>
+              <p className="text-xs text-gray-500">{layerCfg.statusLabels[2]}</p>
             </div>
             {activeLayers.has('medical') && medData && (
               <>
@@ -1140,7 +1151,7 @@ export default function MapPage() {
                   <span className="text-sm font-semibold text-rose-600">
                     {medData.providers?.length ?? 0}
                   </span>
-                  <p className="text-[10px] text-gray-400">Medical</p>
+                  <p className="text-xs text-gray-500">Medical</p>
                 </div>
               </>
             )}
@@ -1241,7 +1252,7 @@ export default function MapPage() {
                       key={i}
                       className="flex items-start gap-2 text-xs text-gray-600 leading-relaxed"
                     >
-                      <span className="w-4 h-4 rounded-full bg-blue-50 text-blue-600 font-bold flex items-center justify-center flex-shrink-0 text-[10px] mt-0.5">
+                      <span className="w-4 h-4 rounded-full bg-blue-50 text-blue-600 font-bold flex items-center justify-center flex-shrink-0 text-xs mt-0.5">
                         {i + 1}
                       </span>
                       {txt}
@@ -1281,7 +1292,7 @@ export default function MapPage() {
             </div>
             <span className="text-sm font-semibold text-gray-900">LYL Map</span>
           </div>
-          <span className="text-xs text-gray-400">
+          <span className="text-xs text-gray-500">
             WCAG 2.1 AA · 5-Layer Compliance Stack
           </span>
           <a

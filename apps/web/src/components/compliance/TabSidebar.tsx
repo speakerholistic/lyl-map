@@ -69,7 +69,7 @@ export default function TabSidebar({ mobile = false }: TabSidebarProps) {
                 setOpen(false);
                 setActiveTab(null);
               }}
-              className="px-4 py-3.5 border-l border-gray-100 text-gray-400 hover:bg-gray-50"
+              className="px-4 py-3.5 border-l border-gray-100 text-gray-500 hover:bg-gray-50"
               aria-label="Close"
             >
               <XIcon size={14} />
@@ -118,7 +118,7 @@ export default function TabSidebar({ mobile = false }: TabSidebarProps) {
         </div>
         <div>
           <p className="text-sm font-bold text-gray-900">Situational Guide</p>
-          <p className="text-[10px] text-gray-400">Answer 3 questions to find your module</p>
+          <p className="text-xs text-gray-500">Answer 3 questions to find your module</p>
         </div>
       </div>
 

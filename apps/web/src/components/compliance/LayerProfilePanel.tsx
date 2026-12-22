@@ -18,8 +18,8 @@ const DOT = { clean: 'bg-green-500', warning: 'bg-yellow-500', critical: 'bg-red
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4 py-2 border-b border-gray-100 last:border-0">
-      <dt className="text-xs text-gray-500">{label}</dt>
-      <dd className="text-xs font-semibold text-gray-900 text-right">{value}</dd>
+      <dt className="text-sm text-gray-600">{label}</dt>
+      <dd className="text-sm font-semibold text-gray-900 text-right">{value}</dd>
     </div>
   );
 }
@@ -29,7 +29,7 @@ function Measures({ title, items, empty }: { title: string; items: MeasureScore[
   return (
     <section className="px-5 py-4 border-b border-gray-100">
       <h3 className="text-sm font-semibold text-gray-900 mb-1">{title}</h3>
-      {period && <p className="text-[11px] text-gray-400 mb-2">Measured {period}</p>}
+      {period && <p className="text-xs text-gray-500 mb-2">Measured {period}</p>}
       {items.length === 0 ? (
         <p className="text-xs text-gray-500">{empty}</p>
       ) : (
@@ -64,14 +64,14 @@ export default function LayerProfilePanel({ property, onClose }: Props) {
     >
       <div className="flex items-start justify-between p-5 border-b border-gray-200">
         <div className="flex-1 min-w-0 pr-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-700 mb-1">
+          <p className="text-xs font-semibold uppercase tracking-wide text-blue-700 mb-1">
             {d.facilityType ?? (isHospice ? 'Hospice' : 'Care Home')}
           </p>
-          <h2 className="text-base font-semibold text-gray-900 leading-tight">{property.name}</h2>
-          <p className="text-xs text-gray-500 mt-0.5">
+          <h2 className="text-lg font-semibold text-gray-900 leading-tight">{property.name}</h2>
+          <p className="text-sm text-gray-600 mt-0.5">
             {[property.address, property.city, property.state, d.postal].filter(Boolean).join(', ')}
           </p>
-          {d.phone && <p className="text-xs text-gray-500 mt-0.5">{d.phone}</p>}
+          {d.phone && <p className="text-sm text-gray-600 mt-0.5">{d.phone}</p>}
           <span
             className={`mt-2 inline-flex items-center gap-1.5 border rounded-full px-3 py-1 text-xs ${
               isCanada ? 'bg-blue-50 border-blue-200 text-blue-700' : PILL[property.status]
@@ -106,7 +106,7 @@ export default function LayerProfilePanel({ property, onClose }: Props) {
               {d.capacity ? <Row label="Beds" value={d.capacity} /> : null}
               {d.licenseStatus && <Row label="Licence status" value={d.licenseStatus} />}
             </dl>
-            <p className="text-xs text-gray-600 mt-3 leading-relaxed">
+            <p className="text-sm text-gray-700 mt-3 leading-relaxed">
               This pin shows where the home is. It is not a rating. Canada does not publish one
               national inspection record, so each province reports on its own homes.{' '}
               {(d.links ?? []).length > 0
@@ -139,7 +139,7 @@ export default function LayerProfilePanel({ property, onClose }: Props) {
                 <Row label="Type B citations" value={d.citationsB ?? 0} />
                 {d.lastVisit && <Row label="Last visit" value={d.lastVisit} />}
               </dl>
-              <p className="text-[11px] text-gray-400 mt-2 leading-relaxed">
+              <p className="text-xs text-gray-500 mt-2 leading-relaxed">
                 Counts cover the period the state publishes on its transparency website. Read the
                 official write-ups for dates and details.
               </p>
@@ -178,7 +178,7 @@ export default function LayerProfilePanel({ property, onClose }: Props) {
                 href={l.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold px-4 py-3 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                className="inline-flex items-center justify-center gap-2 bg-[#2563EB] hover:bg-blue-700 text-white text-sm font-semibold px-4 py-3.5 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
               >
                 {l.label}
                 <ExternalLink size={12} aria-hidden="true" />
@@ -188,7 +188,7 @@ export default function LayerProfilePanel({ property, onClose }: Props) {
           </section>
         )}
 
-        <p className="px-5 py-4 text-[11px] text-gray-400 leading-relaxed">
+        <p className="px-5 py-4 text-xs text-gray-500 leading-relaxed">
           {isCanada
             ? d.sourceNote ?? 'Source: Statistics Canada, Open Database of Healthcare Facilities, under the Open Government Licence - Canada. This list was released in August 2020, so newer homes may be missing and some listed homes may have closed or changed names.'
             : isHospice

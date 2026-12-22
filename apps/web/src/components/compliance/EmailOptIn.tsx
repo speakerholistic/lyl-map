@@ -14,7 +14,7 @@ export default function EmailOptIn() {
       <div className="max-w-screen-xl mx-auto">
         <div className="max-w-2xl mx-auto text-center">
           <div className="inline-flex items-center gap-1.5 bg-white border border-gray-200 rounded-full px-3 py-1.5 text-sm text-gray-600 font-medium mb-5">
-            <Bell size={13} className="text-gray-400" />
+            <Bell size={13} className="text-gray-500" />
             Free Compliance Alerts
           </div>
           <h2 className="text-2xl font-semibold text-gray-900 tracking-tight mb-3">
@@ -36,7 +36,7 @@ export default function EmailOptIn() {
             </a>
           </div>
 
-          <p className="text-xs text-gray-400 mt-4">
+          <p className="text-xs text-gray-500 mt-4">
             No spam. Unsubscribe anytime. Alerts are specific to your region.
           </p>
         </div>

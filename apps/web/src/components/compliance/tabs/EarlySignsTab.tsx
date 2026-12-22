@@ -67,7 +67,7 @@ export default function EarlySignsTab() {
               {isChecked ? (
                 <CheckSquare size={16} className="text-blue-600 mt-0.5 flex-shrink-0" />
               ) : (
-                <Square size={16} className="text-gray-400 mt-0.5 flex-shrink-0" />
+                <Square size={16} className="text-gray-500 mt-0.5 flex-shrink-0" />
               )}
               <span className="text-sm text-gray-700 leading-snug">{sign.label}</span>
             </button>

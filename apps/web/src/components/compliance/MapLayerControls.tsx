@@ -113,11 +113,11 @@ export default function MapLayerControls({
           </span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="text-[10px] text-gray-400">{activeLayers.size} active</span>
+          <span className="text-xs text-gray-500">{activeLayers.size} active</span>
           {expanded ? (
-            <ChevronUp size={12} className="text-gray-400" />
+            <ChevronUp size={12} className="text-gray-500" />
           ) : (
-            <ChevronDown size={12} className="text-gray-400" />
+            <ChevronDown size={12} className="text-gray-500" />
           )}
         </div>
       </button>
@@ -144,7 +144,7 @@ export default function MapLayerControls({
               >
                 {/* Layer number badge */}
                 <span
-                  className={`flex-shrink-0 w-5 h-5 rounded-md flex items-center justify-center text-[9px] font-bold ${
+                  className={`flex-shrink-0 w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold ${
                     isActive ? `${layer.bg} ring-1 ${layer.ring}` : 'bg-gray-100'
                   } text-gray-500`}
                 >
@@ -161,12 +161,12 @@ export default function MapLayerControls({
                 {/* Labels */}
                 <div className="flex-1 min-w-0">
                   <p
-                    className={`text-xs font-semibold leading-tight ${isActive ? 'text-gray-900' : 'text-gray-400'}`}
+                    className={`text-xs font-semibold leading-tight ${isActive ? 'text-gray-900' : 'text-gray-500'}`}
                   >
                     {layer.label}
                   </p>
                   <p
-                    className={`text-[10px] leading-tight truncate ${isActive ? 'text-gray-500' : 'text-gray-300'}`}
+                    className={`text-xs leading-tight truncate ${isActive ? 'text-gray-500' : 'text-gray-300'}`}
                   >
                     {layer.sublabel}
                   </p>
@@ -181,8 +181,8 @@ export default function MapLayerControls({
                     />
                   ) : count !== undefined && count > 0 ? (
                     <span
-                      className={`inline-flex items-center justify-center min-w-[20px] h-4 rounded-full text-[9px] font-semibold px-1 ${
-                        isActive ? `${layer.dot} text-white` : 'bg-gray-100 text-gray-400'
+                      className={`inline-flex items-center justify-center min-w-[20px] h-4 rounded-full text-xs font-semibold px-1 ${
+                        isActive ? `${layer.dot} text-white` : 'bg-gray-100 text-gray-500'
                       }`}
                     >
                       {count > 99 ? '99+' : count}
@@ -204,7 +204,7 @@ export default function MapLayerControls({
       {/* Legend footer when layers active */}
       {expanded && activeLayers.has('medical') && (
         <div className="px-3 py-2 bg-rose-50 border-t border-rose-100">
-          <p className="text-[10px] font-semibold text-rose-700 mb-1.5">Medical Layer Legend</p>
+          <p className="text-xs font-semibold text-rose-700 mb-1.5">Medical Layer Legend</p>
           <div className="flex flex-col gap-1">
             {[
               { shape: '✛', label: 'Acute Hospital', color: 'text-red-700' },
@@ -213,7 +213,7 @@ export default function MapLayerControls({
             ].map((item) => (
               <div key={item.label} className="flex items-center gap-1.5">
                 <span className={`text-sm leading-none font-bold ${item.color}`}>{item.shape}</span>
-                <span className="text-[10px] text-gray-600">{item.label}</span>
+                <span className="text-xs text-gray-600">{item.label}</span>
               </div>
             ))}
           </div>

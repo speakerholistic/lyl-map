@@ -1,0 +1,108 @@
+# Builds the map as plain files and publishes it with GitHub Pages.
+#
+# The published site needs no server: every pin is read from the saved files
+# in apps/web/public/data, which the "Monthly map data refresh" workflow keeps
+# up to date. If the build or the data check fails, nothing is published and
+# the previous version of the site stays online.
+name: Publish map to GitHub Pages
+
+on:
+  workflow_dispatch: # "Run workflow" button
+  workflow_call: # called by the monthly data refresh
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - '.github/workflows/deploy-pages.yml'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Always build the newest commit on the branch (the data refresh
+          # commits just before calling this workflow).
+          ref: ${{ github.ref_name }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Find the site address
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Install
+        env:
+          YARN_ENABLE_IMMUTABLE_INSTALLS: 'false'
+        run: |
+          corepack enable
+          yarn install
+
+      - name: Check the saved data
+        working-directory: apps/web
+        run: node scripts/check-data.mjs
+
+      - name: Build the site as plain files
+        working-directory: apps/web
+        env:
+          STATIC_EXPORT: '1'
+          NEXT_TELEMETRY_DISABLED: '1'
+          # "/lyl-map" on the default github.io address, empty on a custom domain
+          NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          NEXT_PUBLIC_SHOP_URL: https://www.loveyourlongevity.com/store
+          NEXT_PUBLIC_KAJABI_LIBRARY_URL: https://www.loveyourlongevity.com/library
+          NEXT_PUBLIC_KAJABI_ALERTS_URL: https://www.loveyourlongevity.com/free-map-landing-page#section-1782586003836
+          NEXT_PUBLIC_KAJABI_MODULE_1_URL: https://www.loveyourlongevity.com/offers/P64TbJNg
+          NEXT_PUBLIC_KAJABI_MODULE_8_URL: https://www.loveyourlongevity.com/offers/DAYvt8oa
+          NEXT_PUBLIC_KAJABI_MODULE_15_URL: https://www.loveyourlongevity.com/store
+          NEXT_PUBLIC_KAJABI_MODULE_16_URL: https://www.loveyourlongevity.com/store
+          NEXT_PUBLIC_KAJABI_MODULE_18_URL: https://www.loveyourlongevity.com/store
+          NEXT_PUBLIC_KAJABI_MODULE_21_URL: https://www.loveyourlongevity.com/store
+          NEXT_PUBLIC_KAJABI_MODULE_24_URL: https://www.loveyourlongevity.com/offers/7objmRJ8
+        run: |
+          # Sign-in, admin and server routes need a server. The public map does
+          # not use them, so they are left out of the plain-file build.
+          rm -rf src/app/api src/app/admin src/app/account
+          yarn build
+          test -f out/map/index.html
+          touch out/.nojekyll
+
+      # Opens the finished site in a real browser and checks that every layer,
+      # the pins, the profiles and the search work. A failure stops the publish.
+      - name: Test the finished site in a browser
+        working-directory: apps/web
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/smoke" && cd "$RUNNER_TEMP/smoke"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund puppeteer-core@23
+          cd "$GITHUB_WORKSPACE/apps/web"
+          CHROME_PATH="$(which google-chrome || which chromium-browser || which chromium)" \
+          PUPPETEER_DIR="$RUNNER_TEMP/smoke" node scripts/smoke-test.mjs
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
