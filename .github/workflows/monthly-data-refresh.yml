@@ -45,6 +45,11 @@ jobs:
         continue-on-error: true
         run: node scripts/refresh-hospice.mjs
 
+      - name: Canada locations (Statistics Canada)
+        id: canada
+        continue-on-error: true
+        run: node scripts/refresh-canada.mjs
+
       - name: Save refreshed data
         run: |
           git config user.name "lyl-map-data-bot"
@@ -63,7 +68,8 @@ jobs:
           echo "Skilled nursing: ${{ steps.snf.outcome }}"
           echo "Care homes:      ${{ steps.carehomes.outcome }}"
           echo "Hospice:         ${{ steps.hospice.outcome }}"
-          if [ "${{ steps.snf.outcome }}" != "success" ] || [ "${{ steps.carehomes.outcome }}" != "success" ] || [ "${{ steps.hospice.outcome }}" != "success" ]; then
+          echo "Canada:          ${{ steps.canada.outcome }}"
+          if [ "${{ steps.snf.outcome }}" != "success" ] || [ "${{ steps.carehomes.outcome }}" != "success" ] || [ "${{ steps.hospice.outcome }}" != "success" ] || [ "${{ steps.canada.outcome }}" != "success" ]; then
             echo "::error::One or more sources failed. Last month's data for that layer is still live."
             exit 1
           fi
