@@ -29,7 +29,13 @@ const CENSUS = 'https://geocoding.geo.census.gov/geocoder/locations/addressbatch
 /** Clinical measures shown on a pin (matched on the measure name CMS publishes). */
 const QUALITY_KEEP = /pain screening|pain assessment|dyspnea|treatment preferences|beliefs|comprehensive assessment|bowel regimen/i;
 
-const lower = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k.toLowerCase().replace(/[^a-z0-9]+/g, '_'), v]));
+// CMS CSV headers are labels ("CMS Certification Number (CCN)", "City/Town"); normalise them.
+const lower = (o) =>
+  Object.fromEntries(
+    Object.entries(o).map(([k, v]) => [k.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''), v])
+  );
+const cityOf = (r) => r.city_town ?? r.citytown ?? '';
+const countyOf = (r) => r.county_parish ?? r.countyparish ?? '';
 const ccnOf = (r) => String(r.cms_certification_number_ccn ?? r.ccn ?? '').trim();
 
 /** Whole dataset as objects, via the CSV download CMS lists in its catalog. */
@@ -108,8 +114,10 @@ try {
 }
 
 // ── Coordinates ──────────────────────────────────────────────────────────────
-const cache = await readJson('hospice/geocode-cache.json', {});
-const addrKey = (r) => `${ccnOf(r)}|${r.address_line_1}|${r.citytown}|${r.state}|${r.zip_code}`.toUpperCase();
+let cache = await readJson('hospice/geocode-cache.json', {});
+// Entries saved without a certification number are unusable; start clean.
+if (Object.keys(cache).some((k) => k.startsWith('|'))) cache = {};
+const addrKey = (r) => `${ccnOf(r)}|${r.address_line_1}|${cityOf(r)}|${r.state}|${r.zip_code}`.toUpperCase();
 const need = [];
 for (const r of general.rows) {
   const ca = cdph.get(ccnOf(r).padStart(6, '0'));
@@ -120,7 +128,7 @@ console.log(`Geocoding ${need.length} new addresses with the U.S. Census geocode
 for (let i = 0; i < need.length; i += 1000) {
   const batch = need.slice(i, i + 1000);
   const csv = batch
-    .map((r, j) => [i + j, r.address_line_1, r.citytown, r.state, String(r.zip_code).slice(0, 5)].map((v) => `"${String(v ?? '').replace(/"/g, '')}"`).join(','))
+    .map((r, j) => [i + j, r.address_line_1, cityOf(r), r.state, String(r.zip_code).slice(0, 5)].map((v) => `"${String(v ?? '').replace(/"/g, '')}"`).join(','))
     .join('\n');
   const form = new FormData();
   form.set('benchmark', 'Public_AR_Current');
@@ -158,9 +166,9 @@ for (const r of general.rows) {
     id: ccn,
     name: titleCase(r.facility_name),
     address: titleCase([r.address_line_1, r.address_line_2].filter((v) => v && v !== '-').join(', ')),
-    city: titleCase(r.citytown),
+    city: titleCase(cityOf(r)),
     zip: String(r.zip_code ?? '').slice(0, 5),
-    county: titleCase(r.countyparish),
+    county: titleCase(countyOf(r)),
     phone: r.telephone_number ?? '',
     ownership: r.ownership_type ?? '',
     certified: r.certification_date ?? '',
@@ -194,4 +202,5 @@ await writeJson('hospice/meta.json', {
   unmatched,
   states,
 });
+if (measures.size < 1000) console.warn(`  WARNING: quality measures matched only ${measures.size} hospices`);
 console.log(`Wrote ${total} hospices in ${byState.size} states; ${unmatched} left off the map (no coordinates)`);
