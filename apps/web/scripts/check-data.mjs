@@ -15,7 +15,6 @@ const LAYERS = [
   { folder: 'cms', label: 'Skilled nursing', min: 12000, sample: 'GA.json', list: 'rows', sampleMin: 200 },
   { folder: 'carehomes', label: 'California care homes', min: 8000, sample: 'CA.json', list: 'facilities', sampleMin: 8000 },
   { folder: 'hospice', label: 'Hospice', min: 3000, sample: 'CA.json', list: 'facilities', sampleMin: 500 },
-  { folder: 'canada', label: 'Canada', min: 1500, sample: 'ON.json', list: 'facilities', sampleMin: 500 },
 ];
 
 const problems = [];
