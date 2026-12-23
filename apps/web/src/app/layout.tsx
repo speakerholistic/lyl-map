@@ -8,7 +8,7 @@ const isStatic = process.env.STATIC_EXPORT === '1';
 export const metadata: Metadata = {
   title: 'LYL Map',
   description:
-    'Love Your Longevity care map: official records for skilled nursing homes, California care homes and hospices, plus care home locations in Canada.',
+    'Love Your Longevity care map: official records for skilled nursing homes, California care homes and hospices.',
   icons: {
     icon: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/favicon.png`,
   },
