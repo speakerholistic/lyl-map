@@ -72,20 +72,20 @@ const TOUR_STEPS = [
   {
     icon: <Map size={28} className="text-blue-600" />,
     title: 'Welcome to LYL Map',
-    body: "This tool shows you the official record of skilled nursing homes and hospices across the United States and care homes in California, plus care home locations in Canada, all from government data. Let's walk through how to use it in 5 easy steps.",
+    body: "This tool shows you the official record of skilled nursing homes and hospices across the United States and care homes in California, all from government data. Let's walk through how to use it in 5 easy steps.",
     highlight: null,
   },
   {
     icon: <Filter size={28} className="text-blue-600" />,
     title: 'Step 1 — Pick a State',
-    body: 'First pick the type of care at the top: Care Homes, Skilled Nursing, Hospice or Canada. Then you MUST select a state (or a province for Canada) from the dropdown in the far upper-right corner of the search bar. You can also type a city name in the search box on the left.',
+    body: 'First pick the type of care at the top: Care Homes, Skilled Nursing or Hospice. Then you MUST select a state from the dropdown in the far upper-right corner of the search bar. You can also type a city name in the search box on the left.',
     highlight: 'filter-bar',
     showArrow: true,
   },
   {
     icon: <MousePointerClick size={28} className="text-blue-600" />,
     title: 'Step 2 — Click a Pin',
-    body: 'Each pin on the map is a home or provider. Green circles = No problems found, or a high rating. Yellow triangles = Some citations, or a middle rating. Red hexagons = Serious violations, or a low rating. Blue circles in Canada show location only. Click any pin to see the full record.',
+    body: 'Each pin on the map is a home or provider. Green circles = No problems found, or a high rating. Yellow triangles = Some citations, or a middle rating. Red hexagons = Serious violations, or a low rating. Click any pin to see the full record.',
     highlight: 'map',
   },
   {
@@ -251,7 +251,7 @@ function TourModal({ onClose }: { onClose: () => void }) {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 /** The map layers. Each reads its own saved data, refreshed once a month. */
-const LAYER_ORDER: MapLayer[] = ['carehomes', 'snf', 'hospice', 'canada'];
+const LAYER_ORDER: MapLayer[] = ['carehomes', 'snf', 'hospice'];
 
 const LAYER_CONFIG: Record<
   MapLayer,
@@ -326,7 +326,7 @@ const MAX_PINS = 2500;
 const STATUS_RANK: Record<ComplianceStatus, number> = { critical: 0, warning: 1, clean: 2 };
 
 function isMapLayer(v: string | null): v is MapLayer {
-  return v === 'carehomes' || v === 'snf' || v === 'hospice' || v === 'canada';
+  return v === 'carehomes' || v === 'snf' || v === 'hospice';
 }
 
 const US_STATES = STATE_CODES_BY_NAME;

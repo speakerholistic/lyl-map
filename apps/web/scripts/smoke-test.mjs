@@ -158,15 +158,6 @@ try {
   check('Hospice profile links to Cal Health Find', !!p && p.links.some((l) => l.includes('cdph.ca.gov')));
   await page.close();
 
-  // Canada
-  page = await open('state=ON&layer=canada');
-  n = await found(page);
-  check('Canada (Ontario) loads', n > 500, `${n} found`);
-  await clickPin(page, 1);
-  p = await profile(page);
-  check('Canada profile says "not rated" and links to the province', !!p && p.links.length > 0 && /not rated/i.test(p.text));
-  await page.close();
-
   // Controls
   page = await open('state=GA');
   const total = await found(page);
@@ -186,13 +177,11 @@ try {
   await wait(1500);
   n = await found(page);
   check('Choosing a city narrows the list', n > 0 && n < total, `${n} of ${total}`);
-  await page.evaluate(() =>
-    [...document.querySelectorAll('button[aria-pressed]')].find((b) => b.innerText.trim() === 'Canada').click()
+  const layers = await page.evaluate(() =>
+    [...document.querySelectorAll('button[aria-pressed]')].map((b) => b.innerText.trim())
   );
-  await wait(1000);
-  const first = await page.evaluate(() => document.querySelector('select')?.options[0].text ?? '');
-  check('Switching to Canada shows provinces', /province/i.test(first), first);
-  check('No script errors after switching', page.errors.length === 0, page.errors.join(' | ').slice(0, 200));
+  check('United States only: no Canada layer', !layers.includes('Canada') && layers.length >= 3, layers.join(', '));
+  check('No script errors', page.errors.length === 0, page.errors.join(' | ').slice(0, 200));
   await page.close();
 
   // Phone
