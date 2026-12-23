@@ -25,7 +25,6 @@ them, and then publishes the site.
 | Skilled Nursing | Centers for Medicare & Medicaid Services | `cms` |
 | Care Homes (California) | California Department of Social Services | `carehomes` |
 | Hospice | Centers for Medicare & Medicaid Services, California Department of Public Health | `hospice` |
-| Canada | Statistics Canada, Manitoba Health | `canada` |
 
 Visitors never trigger a download from any of these sources. They only read the saved files.
 
