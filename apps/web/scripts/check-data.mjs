@@ -14,6 +14,7 @@ const read = async (rel) => JSON.parse(await readFile(path.join(root, rel), 'utf
 const LAYERS = [
   { folder: 'cms', label: 'Skilled nursing', min: 12000, sample: 'GA.json', list: 'rows', sampleMin: 200 },
   { folder: 'carehomes', label: 'California care homes', min: 8000, sample: 'CA.json', list: 'facilities', sampleMin: 8000 },
+  { folder: 'carehomes-2021', label: 'Care home locations (2021 list)', min: 30000, sample: 'TX.json', list: 'facilities', sampleMin: 1500 },
   { folder: 'hospice', label: 'Hospice', min: 3000, sample: 'CA.json', list: 'facilities', sampleMin: 500 },
 ];
 
