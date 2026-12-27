@@ -47,7 +47,9 @@ function Measures({ title, items, empty }: { title: string; items: MeasureScore[
 export default function LayerProfilePanel({ property, onClose }: Props) {
   const d = property.detail ?? {};
   const isHospice = property.layer === 'hospice';
-  const isCanada = property.layer === 'canada';
+  // Location only: Canada, and care homes that come from the 2021 national list
+  const isCanada = property.layer === 'canada' || !!d.unrated;
+  const isListedCareHome = property.layer === 'carehomes' && !!d.unrated;
   const statusLabel = isCanada
     ? 'Location only, not rated'
     : isHospice
@@ -102,10 +104,21 @@ export default function LayerProfilePanel({ property, onClose }: Props) {
             <h3 className="text-sm font-semibold text-gray-900 mb-2">About this listing</h3>
             <dl>
               {d.facilityType && <Row label="Type" value={d.facilityType} />}
-              {d.provider && <Row label="Listed by" value={d.provider} />}
-              {d.capacity ? <Row label="Beds" value={d.capacity} /> : null}
+              {d.provider && <Row label={isListedCareHome ? 'Licensee' : 'Listed by'} value={d.provider} />}
+              {d.capacity ? <Row label={isListedCareHome ? 'Licensed capacity' : 'Beds'} value={d.capacity} /> : null}
+              {d.licenseNumber && <Row label="License number (2021)" value={d.licenseNumber} />}
+              {isListedCareHome && d.county && <Row label="County" value={d.county} />}
               {d.licenseStatus && <Row label="Licence status" value={d.licenseStatus} />}
             </dl>
+            {isListedCareHome && (
+              <p className="text-sm text-gray-700 mt-3 leading-relaxed">
+                This pin shows where the home was listed in 2021. It is not a rating, and it does
+                not show inspections or citations. The home may have closed or changed names or
+                owners since then. Before you rely on it, ask the state licensing agency to confirm
+                the current license and for the most recent inspection report.
+              </p>
+            )}
+            {!isListedCareHome && (
             <p className="text-sm text-gray-700 mt-3 leading-relaxed">
               This pin shows where the home is. It is not a rating. Canada does not publish one
               national inspection record, so each province reports on its own homes.{' '}
@@ -113,6 +126,7 @@ export default function LayerProfilePanel({ property, onClose }: Props) {
                 ? 'Use the button below to look this home up in the official provincial reports.'
                 : 'This province or territory does not post inspection reports in one public place. Ask the home for its most recent inspection report.'}
             </p>
+            )}
           </section>
         )}
 

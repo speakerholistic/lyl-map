@@ -158,6 +158,18 @@ try {
   check('Hospice profile links to Cal Health Find', !!p && p.links.some((l) => l.includes('cdph.ca.gov')));
   await page.close();
 
+  // Care homes outside California: location only, from the 2021 national list
+  page = await open('state=TX&layer=carehomes');
+  n = await found(page);
+  check('Texas care homes load', n > 1500, `${n} found`);
+  const texasText = await page.evaluate(() => document.body.innerText);
+  check('Texas care homes are labelled location only and 2021', /Location only, from a 2021 list/.test(texasText));
+  await clickPin(page, 1);
+  p = await profile(page);
+  check('Location-only profile says it is not a rating', !!p && /not a rating/i.test(p.text) && /2021/.test(p.text));
+  check('No script errors', page.errors.length === 0, page.errors.join(' | ').slice(0, 200));
+  await page.close();
+
   // Map Layers panel: Regulatory and Ownership draw rings round the pins
   page = await open('state=TX');
   const ringCount = (page) =>

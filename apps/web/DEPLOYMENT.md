@@ -28,6 +28,22 @@ them, and then publishes the site.
 
 Visitors never trigger a download from any of these sources. They only read the saved files.
 
+### Care homes outside California
+
+Each state licenses care homes on its own, so there is no single official file.
+Until a state has its own current file, the map shows that state's homes from a
+national list gathered from state licensing records in 2021
+(https://github.com/antonstengel/assisted-living-data), saved under
+`carehomes-2021`. Those homes are **location only**: no inspection results, not
+part of the monthly refresh, and labelled that way on the map. Massachusetts is
+not included because the list has no usable map points for it.
+
+To move a state to current official data: add a refresh script that writes
+`carehomes/<STATE>.json` in the same shape as `CA.json`, add it to the monthly
+workflow, and delete `carehomes-2021/<STATE>.json`. The map uses the official
+file whenever one exists. `scripts/import-carehomes-2021.mjs` rebuilds the 2021
+files from the original list.
+
 ## How publishing works
 
 The workflow **Publish map to GitHub Pages** runs when `main` changes, after
