@@ -43,12 +43,13 @@ const LAYER_CONFIG: Array<{
   {
     id: 'regulatory',
     label: 'Regulatory',
-    sublabel: 'State Inspection History',
+    sublabel: 'Citations on Record',
     icon: FileWarning,
     dot: 'bg-orange-500',
     ring: 'ring-orange-200',
     bg: 'bg-orange-50',
-    description: 'Shows state-level safety inspection results overlaid on each care home',
+    description:
+      'Puts an orange ring around every home with citations on its record. A darker ring means more citations. Point at a pin to see the count.',
   },
   {
     id: 'ownership',
@@ -59,7 +60,7 @@ const LAYER_CONFIG: Array<{
     ring: 'ring-violet-200',
     bg: 'bg-violet-50',
     description:
-      'Groups care homes by their parent company so you can see which ones share an owner',
+      'Puts a colored ring around homes that share an owner with at least one other home in the state. Point at a pin to see the owner.',
   },
   {
     id: 'mobility',
