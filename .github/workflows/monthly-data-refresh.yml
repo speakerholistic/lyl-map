@@ -45,6 +45,11 @@ jobs:
         continue-on-error: true
         run: node scripts/refresh-carehomes.mjs
 
+      - name: Care home lists from other states (New York, Massachusetts)
+        id: carestates
+        continue-on-error: true
+        run: node scripts/refresh-carehomes-states.mjs
+
       - name: Hospice (Medicare + California Department of Public Health)
         id: hospice
         continue-on-error: true
@@ -68,7 +73,8 @@ jobs:
           echo "Skilled nursing: ${{ steps.snf.outcome }}"
           echo "Care homes:      ${{ steps.carehomes.outcome }}"
           echo "Hospice:         ${{ steps.hospice.outcome }}"
-          if [ "${{ steps.snf.outcome }}" != "success" ] || [ "${{ steps.carehomes.outcome }}" != "success" ] || [ "${{ steps.hospice.outcome }}" != "success" ]; then
+          echo "Other states:    ${{ steps.carestates.outcome }}"
+          if [ "${{ steps.snf.outcome }}" != "success" ] || [ "${{ steps.carehomes.outcome }}" != "success" ] || [ "${{ steps.hospice.outcome }}" != "success" ] || [ "${{ steps.carestates.outcome }}" != "success" ]; then
             echo "::error::One or more sources failed. Last month's data for that layer is still live."
             exit 1
           fi
