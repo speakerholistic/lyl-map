@@ -107,6 +107,43 @@ export function hospice(f: any, state: string): Property {
     },
   };
 }
+/** What the map says about care homes that come from the 2021 national list. */
+export const LISTED_2021_NOTE =
+  'Source: a national list of licensed assisted living and residential care homes, gathered from state licensing records in 2021 (Stengel, Altosaar, Dittrich and Elhadad, "Assisted Living in the United States: an Open Dataset"). It is not refreshed each month. Homes may have closed, changed names or changed owners since then, and newer homes are missing.';
+
+/**
+ * Care home from the 2021 national list: location only. The status field is a
+ * placeholder and is never shown as a rating.
+ */
+export function listedCareHome(f: any, state: string): Property {
+  return {
+    ...BASE,
+    id: `listed-${state}-${f.id}`,
+    name: f.name,
+    address: f.address ?? '',
+    city: f.city ?? '',
+    state,
+    lat: f.lat,
+    lng: f.lng,
+    status: 'clean',
+    operator: f.licensee ?? '',
+    ownershipChain: f.licensee ?? '',
+    layer: 'carehomes',
+    detail: {
+      facilityType: f.type || 'Licensed care home',
+      unrated: true,
+      provider: f.licensee ?? '',
+      postal: f.zip ?? '',
+      county: f.county || undefined,
+      phone: f.phone || undefined,
+      capacity: typeof f.capacity === 'number' ? f.capacity : undefined,
+      licenseNumber: f.licenseNo || undefined,
+      sourceNote: LISTED_2021_NOTE,
+      links: [],
+    },
+  };
+}
+
 /**
  * Where each province publishes its own long-term care inspection reports.
  * Provinces and territories without a public reports page are left out.
