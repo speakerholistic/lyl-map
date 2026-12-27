@@ -158,6 +158,36 @@ try {
   check('Hospice profile links to Cal Health Find', !!p && p.links.some((l) => l.includes('cdph.ca.gov')));
   await page.close();
 
+  // Map Layers panel: Regulatory and Ownership draw rings round the pins
+  page = await open('state=TX');
+  const ringCount = (page) =>
+    page.evaluate(() => {
+      let n = 0;
+      window.__lylMap.eachLayer((l) => {
+        if (l.options && l.options.fill === false && l.options.interactive === false) n++;
+      });
+      return n;
+    });
+  const pressLayer = async (page, word, name) => {
+    await page.evaluate(
+      (start) => document.querySelector(`button[aria-label^="${start}"]`)?.click(),
+      `${word} ${name} layer`
+    );
+    await wait(900);
+  };
+  await page.click('[aria-controls="layer-panel"]');
+  await wait(400);
+  await pressLayer(page, 'Enable', 'Regulatory');
+  let rings = await ringCount(page);
+  check('Regulatory layer draws rings on the map', rings > 0, `${rings} rings`);
+  await pressLayer(page, 'Disable', 'Regulatory');
+  check('Turning Regulatory off removes the rings', (await ringCount(page)) === 0);
+  await pressLayer(page, 'Enable', 'Ownership');
+  rings = await ringCount(page);
+  check('Ownership layer draws rings on the map', rings > 0, `${rings} rings`);
+  check('No script errors with the layers on', page.errors.length === 0, page.errors.join(' | ').slice(0, 200));
+  await page.close();
+
   // Controls
   page = await open('state=GA');
   const total = await found(page);

@@ -164,7 +164,16 @@ function pinStyle(look: PinLook, selected: boolean, zoom = 9) {
   };
 }
 
-function tip(title: string, lines: Array<{ text: string; color?: string; bold?: boolean }>): string {
+type TipLine = { text: string; color?: string; bold?: boolean };
+
+/** Ring colours for the Regulatory layer: a darker ring means more citations. */
+const CITATION_RING: Record<string, string> = {
+  active_enforcement: '#9a3412',
+  corrective_plan: '#ea580c',
+  pending_review: '#fb923c',
+};
+
+function tip(title: string, lines: TipLine[]): string {
   const rows = lines
     .map(
       (l) =>
@@ -220,6 +229,11 @@ export default function ComplianceMapCanvas({
   const pinLayerRef = useRef<LeafletLayer | null>(null);
   const overlayLayerRef = useRef<LeafletLayer | null>(null);
   const pinsRef = useRef(new Map<string, { marker: any; look: PinLook }>());
+  const ringLayerRef = useRef<LeafletLayer | null>(null);
+  /** rings drawn round pins by the Regulatory and Ownership layers */
+  const ringsRef = useRef<Array<{ marker: any; extra: number }>>([]);
+  /** extra lines those layers add to a pin's label */
+  const ringNotesRef = useRef(new Map<string, TipLine[]>());
   const selectedRef = useRef<string | null>(null);
   const onPinClickRef = useRef(onPinClick);
   onPinClickRef.current = onPinClick;
@@ -263,11 +277,13 @@ export default function ComplianceMapCanvas({
           pinsRef.current.forEach(({ marker, look }, id) => {
             marker.setRadius(pinStyle(look, id === selectedRef.current, zoom).radius);
           });
+          ringsRef.current.forEach(({ marker, extra }) => marker.setRadius(baseRadius(zoom) + extra));
         });
         map.on('mouseout', () => map.scrollWheelZoom.disable());
 
         rendererRef.current = L.canvas({ padding: 0.5, tolerance: 6 });
         overlayLayerRef.current = L.layerGroup().addTo(map);
+        ringLayerRef.current = L.layerGroup().addTo(map);
         pinLayerRef.current = L.layerGroup().addTo(map);
         mapRef.current = map;
         (window as any).__lylMap = map;
@@ -324,6 +340,7 @@ export default function ComplianceMapCanvas({
                 : `${p.city}, ${p.state} · ${p.citationCount} citation${p.citationCount !== 1 ? 's' : ''}`,
             },
             { text: look.label, color: look.color === '#ca8a04' ? '#b45309' : look.color, bold: true },
+            ...(ringNotesRef.current.get(p.id) ?? []),
           ]),
         TOOLTIP
       );
@@ -334,6 +351,66 @@ export default function ComplianceMapCanvas({
     const current = selectedRef.current ? pinsRef.current.get(selectedRef.current) : undefined;
     current?.marker.bringToFront();
   }, [ready, properties]);
+
+  // ── Regulatory and Ownership layers: rings round the pins ─────────────────
+  const citationRecords = layerData.regulatory;
+  const ownerGroups = layerData.ownership;
+  useEffect(() => {
+    const L = leafletRef.current;
+    const group = ringLayerRef.current;
+    if (!ready || !L || !group) return;
+    group.clearLayers();
+    ringsRef.current = [];
+    ringNotesRef.current = new Map();
+    const zoom = mapRef.current?.getZoom() ?? 9;
+    const note = (id: string, line: TipLine) => {
+      const lines = ringNotesRef.current.get(id) ?? [];
+      lines.push(line);
+      ringNotesRef.current.set(id, lines);
+    };
+    const ring = (id: string, color: string, extra: number, weight: number) => {
+      const pin = pinsRef.current.get(id);
+      if (!pin) return;
+      const marker = L.circleMarker(pin.marker.getLatLng(), {
+        renderer: rendererRef.current,
+        radius: baseRadius(zoom) + extra,
+        fill: false,
+        color,
+        weight,
+        opacity: 1,
+        interactive: false,
+      }).addTo(group);
+      ringsRef.current.push({ marker, extra });
+    };
+
+    if (activeLayers.has('regulatory')) {
+      for (const record of citationRecords ?? []) {
+        if (!pinsRef.current.has(record.propertyId)) continue;
+        const color = CITATION_RING[record.status] ?? CITATION_RING.pending_review;
+        ring(record.propertyId, color, 3.5, 3);
+        note(record.propertyId, {
+          text: `Regulatory: ${record.violationCount} citation${record.violationCount !== 1 ? 's' : ''} on record`,
+          color: '#9a3412',
+          bold: true,
+        });
+      }
+    }
+
+    if (activeLayers.has('ownership')) {
+      const both = activeLayers.has('regulatory');
+      for (const chain of ownerGroups ?? []) {
+        for (const id of chain.propertyIds) {
+          if (!pinsRef.current.has(id)) continue;
+          ring(id, chain.accentColor, both ? 7.5 : 4, 3);
+          note(id, {
+            text: `Owner: ${chain.chainName} (${chain.portfolioSize} homes in this state)`,
+            color: '#6d28d9',
+            bold: true,
+          });
+        }
+      }
+    }
+  }, [ready, properties, activeLayers, citationRecords, ownerGroups]);
 
   // ── Selected pin: highlight it and move the map to it ─────────────────────
   useEffect(() => {
