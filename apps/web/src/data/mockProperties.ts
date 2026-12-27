@@ -69,6 +69,8 @@ export interface LayerDetail {
   certified?: string;
   /** Canada: location only, no inspection rating is published in bulk */
   unrated?: boolean;
+  /** License number as the state listed it (location-only care homes) */
+  licenseNumber?: string;
   provider?: string;
   postal?: string;
   /** Overrides the default source line in the profile panel */
