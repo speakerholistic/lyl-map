@@ -115,10 +115,15 @@ export const LISTED_2021_NOTE =
  * Care home from the 2021 national list: location only. The status field is a
  * placeholder and is never shown as a rating.
  */
-export function listedCareHome(f: any, state: string): Property {
+export function listedCareHome(
+  f: any,
+  state: string,
+  /** set when the home comes from a state's own current list instead of the 2021 list */
+  official?: { note?: string; link?: { label: string; url: string } }
+): Property {
   return {
     ...BASE,
-    id: `listed-${state}-${f.id}`,
+    id: `${official ? 'state' : 'listed'}-${state}-${f.id}`,
     name: f.name,
     address: f.address ?? '',
     city: f.city ?? '',
@@ -138,8 +143,9 @@ export function listedCareHome(f: any, state: string): Property {
       phone: f.phone || undefined,
       capacity: typeof f.capacity === 'number' ? f.capacity : undefined,
       licenseNumber: f.licenseNo || undefined,
-      sourceNote: LISTED_2021_NOTE,
-      links: [],
+      sourceNote: official?.note ?? LISTED_2021_NOTE,
+      listYear: official ? undefined : '2021',
+      links: official?.link ? [official.link] : [],
     },
   };
 }

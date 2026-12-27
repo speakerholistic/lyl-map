@@ -38,6 +38,11 @@ national list gathered from state licensing records in 2021
 part of the monthly refresh, and labelled that way on the map. Massachusetts is
 not included because the list has no usable map points for it.
 
+New York and Massachusetts already use their own current state lists
+(`scripts/refresh-carehomes-states.mjs`, part of the monthly refresh). Those two
+are still location only, because neither state publishes inspection results in
+bulk, and the map says so.
+
 To move a state to current official data: add a refresh script that writes
 `carehomes/<STATE>.json` in the same shape as `CA.json`, add it to the monthly
 workflow, and delete `carehomes-2021/<STATE>.json`. The map uses the official

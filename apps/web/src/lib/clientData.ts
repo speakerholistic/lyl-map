@@ -39,6 +39,9 @@ export interface LayerResult {
   error?: string;
   /** true when the records are locations only, with no inspection results */
   locationOnly?: boolean;
+  /** legend wording and short tag for location-only records */
+  locationNote?: string;
+  locationTag?: string;
 }
 
 const FOLDER: Record<MapLayer, string> = {
@@ -59,6 +62,10 @@ export const NOTES = {
 interface LayerFile {
   dataDate?: string | null;
   source?: string;
+  /** state lists that carry no inspection results */
+  locationOnly?: boolean;
+  note?: string;
+  link?: { label: string; url: string };
   facilities?: unknown[];
 }
 
@@ -93,6 +100,22 @@ export async function loadLayer(layer: MapLayer, rawState: string): Promise<Laye
   // other state falls back to the 2021 national list, which is location only.
   if (layer === 'carehomes') {
     const official = (await loadFile(`carehomes/${state}.json`)) as LayerFile | null;
+    // A state's own current list that has no inspection results in it
+    if (official?.locationOnly) {
+      const homes = Array.isArray(official.facilities) ? official.facilities : [];
+      if (homes.length === 0) return none(NOTES.noCareHomes);
+      return {
+        source: 'snapshot',
+        layer,
+        properties: homes.map((f) => listedCareHome(f, state, { note: official.note, link: official.link })),
+        dataDate: official.dataDate ?? undefined,
+        sourceName: official.source,
+        locationOnly: true,
+        locationNote:
+          'Location only, from the state\'s own list of licensed homes. Inspection records for this state are not on the map yet. Open a pin for details.',
+        locationTag: 'State list',
+      };
+    }
     if (!official) {
       const listed = (await loadFile(`carehomes-2021/${state}.json`)) as LayerFile | null;
       const homes = Array.isArray(listed?.facilities) ? listed!.facilities! : [];
