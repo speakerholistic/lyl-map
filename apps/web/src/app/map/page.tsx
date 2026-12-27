@@ -72,7 +72,7 @@ const TOUR_STEPS = [
   {
     icon: <Map size={28} className="text-blue-600" />,
     title: 'Welcome to LYL Map',
-    body: "This tool shows you the official record of skilled nursing homes and hospices across the United States and care homes in California, all from government data. Let's walk through how to use it in 5 easy steps.",
+    body: "This tool shows you the official record of skilled nursing homes and hospices across the United States, full inspection records for care homes in California, and care home locations in the other states. Let's walk through how to use it in 5 easy steps.",
     highlight: null,
   },
   {
@@ -347,6 +347,7 @@ interface FetchResult {
   dataDate?: string;
   /** set when the saved file names its own source */
   sourceName?: string;
+  locationOnly?: boolean;
   note?: string;
   error?: string;
 }
@@ -650,20 +651,24 @@ export default function MapPage() {
     ? `${fetchResult.sourceName}${dataDateLabel ? `, updated ${dataDateLabel}` : ''}`
     : `${layerCfg.source}${dataDateLabel ? `, ${layerCfg.dateWord ?? 'updated'} ${dataDateLabel}` : ''}`;
   const layerNote = canFetch && !isLoading && !loadError ? fetchResult?.note : undefined;
-  const legendItems = layerCfg.unrated
+  // Location only: this layer, or this state's saved list, has no inspection results
+  const unrated = !!layerCfg.unrated || (canFetch && !!fetchResult?.locationOnly);
+  const legendItems = unrated
     ? [
         {
           value: 'clean' as ComplianceStatus,
           shape: '●',
           color: 'text-blue-600',
           label:
-            'Location only. Canada has no national inspection rating. Open a pin for the province inspection reports.',
+            mapLayer === 'canada'
+              ? 'Location only. Canada has no national inspection rating. Open a pin for the province inspection reports.'
+              : 'Location only, from a 2021 list. Inspection records for this state are not on the map yet. Confirm any home with the state licensing agency.',
         },
       ]
     : STATUS_SHAPES.map((s, i) => ({ ...s, label: layerCfg.statusLong[i] }));
   const statusFilters: { value: '' | ComplianceStatus; label: string }[] = [
     { value: '', label: 'All' },
-    ...(layerCfg.unrated
+    ...(unrated
       ? []
       : STATUS_SHAPES.map((s, i) => ({ value: s.value, label: `${s.shape} ${layerCfg.statusLabels[i]}` }))),
   ];
@@ -677,7 +682,7 @@ export default function MapPage() {
       city.includes(q) ||
       q.includes(city) || // handle "New York City" query matching "New York" record
       prop.state.toLowerCase().includes(q);
-    const matchesStatus = !statusFilter || prop.status === statusFilter;
+    const matchesStatus = unrated || !statusFilter || prop.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
@@ -905,7 +910,7 @@ export default function MapPage() {
             role="group"
             aria-label="Filter by compliance status"
           >
-            {!layerCfg.unrated && statusFilters.map((f) => (
+            {!unrated && statusFilters.map((f) => (
               <button
                 key={f.value}
                 onClick={() => setStatusFilter(f.value)}
@@ -942,7 +947,7 @@ export default function MapPage() {
                 }`}
                 title={fetchResult?.note ?? sourceLabel}
               >
-                ● {layerCfg.pill}
+                ● {unrated && mapLayer === 'carehomes' ? '2021 list' : layerCfg.pill}
               </span>
             )}
           </div>
@@ -1067,7 +1072,7 @@ export default function MapPage() {
             className="absolute top-3 left-1/2 -translate-x-1/2 z-10 bg-white/95 backdrop-blur border border-gray-200 rounded-xl shadow-sm px-3 py-2 text-xs text-gray-700 max-w-[90%] text-center"
           >
             Showing {MAX_PINS.toLocaleString()} of {matchedProperties.length.toLocaleString()}{' '}
-            {layerCfg.noun}, most serious first. Search a city to narrow the list.
+            {layerCfg.noun}{unrated ? '.' : ', most serious first.'} Search a city to narrow the list.
           </div>
         )}
 
@@ -1124,7 +1129,7 @@ export default function MapPage() {
         />
 
         {/* Stats badge */}
-        {hasUserInput && layerCfg.unrated && (
+        {hasUserInput && unrated && (
           <div className="absolute bottom-3 left-3 bg-white/95 backdrop-blur border border-gray-200 rounded-xl px-3 py-2 z-10 shadow-sm text-center">
             <span className="text-sm font-semibold text-blue-600">
               {matchedProperties.length.toLocaleString()}
@@ -1132,7 +1137,7 @@ export default function MapPage() {
             <p className="text-xs text-gray-500">Locations, not rated</p>
           </div>
         )}
-        {hasUserInput && !layerCfg.unrated && (
+        {hasUserInput && !unrated && (
           <div className="absolute bottom-3 left-3 bg-white/95 backdrop-blur border border-gray-200 rounded-xl px-3 py-2 flex items-center gap-3 z-10 shadow-sm">
             <div className="text-center">
               <span className="text-sm font-semibold text-green-600">{cleanCount}</span>
