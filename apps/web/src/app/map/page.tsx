@@ -348,6 +348,8 @@ interface FetchResult {
   /** set when the saved file names its own source */
   sourceName?: string;
   locationOnly?: boolean;
+  locationNote?: string;
+  locationTag?: string;
   note?: string;
   error?: string;
 }
@@ -662,7 +664,8 @@ export default function MapPage() {
           label:
             mapLayer === 'canada'
               ? 'Location only. Canada has no national inspection rating. Open a pin for the province inspection reports.'
-              : 'Location only, from a 2021 list. Inspection records for this state are not on the map yet. Confirm any home with the state licensing agency.',
+              : (fetchResult?.locationNote ??
+                'Location only, from a 2021 list. Inspection records for this state are not on the map yet. Confirm any home with the state licensing agency.'),
         },
       ]
     : STATUS_SHAPES.map((s, i) => ({ ...s, label: layerCfg.statusLong[i] }));
@@ -947,7 +950,7 @@ export default function MapPage() {
                 }`}
                 title={fetchResult?.note ?? sourceLabel}
               >
-                ● {unrated && mapLayer === 'carehomes' ? '2021 list' : layerCfg.pill}
+                ● {unrated && mapLayer === 'carehomes' ? (fetchResult?.locationTag ?? '2021 list') : layerCfg.pill}
               </span>
             )}
           </div>
