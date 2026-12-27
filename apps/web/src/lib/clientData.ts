@@ -17,7 +17,7 @@ import type {
 } from '@/data/layerTypes';
 import { SEED_MOBILITY_DATA } from '@/data/mobilitySeed';
 import { NAMED_LOCAL_PROVIDERS } from '@/data/namedProviders';
-import { canadaHome, careHome, hospice } from '@/lib/layerMapping';
+import { canadaHome, careHome, hospice, listedCareHome } from '@/lib/layerMapping';
 import { parseSnapshot, type SnapshotFile } from '@/lib/snf';
 
 /** Set at build time when the site is served from a sub-folder. */
@@ -37,6 +37,8 @@ export interface LayerResult {
   sourceName?: string;
   note?: string;
   error?: string;
+  /** true when the records are locations only, with no inspection results */
+  locationOnly?: boolean;
 }
 
 const FOLDER: Record<MapLayer, string> = {
@@ -49,7 +51,7 @@ const FOLDER: Record<MapLayer, string> = {
 export const NOTES = {
   chooseState: 'Choose a state to load the map.',
   chooseProvince: 'Choose a province or territory to load the map.',
-  caOnly: 'Care home data is available for California only right now.',
+  noCareHomes: 'No care home locations are saved for this state yet.',
   noState: 'No saved data for this state yet.',
   noProvince: 'No saved locations for this province or territory yet.',
 };
@@ -87,7 +89,23 @@ export async function loadLayer(layer: MapLayer, rawState: string): Promise<Laye
 
   if (!/^[A-Z]{2}$/.test(state))
     return none(layer === 'canada' ? NOTES.chooseProvince : NOTES.chooseState);
-  if (layer === 'carehomes' && state !== 'CA') return none(NOTES.caOnly);
+  // Care homes: a state with its own current official file uses it. Every
+  // other state falls back to the 2021 national list, which is location only.
+  if (layer === 'carehomes') {
+    const official = (await loadFile(`carehomes/${state}.json`)) as LayerFile | null;
+    if (!official) {
+      const listed = (await loadFile(`carehomes-2021/${state}.json`)) as LayerFile | null;
+      const homes = Array.isArray(listed?.facilities) ? listed!.facilities! : [];
+      if (homes.length === 0) return none(NOTES.noCareHomes);
+      return {
+        source: 'snapshot',
+        layer,
+        properties: homes.map((f) => listedCareHome(f, state)),
+        sourceName: 'National list of licensed care homes, gathered from state records in 2021',
+        locationOnly: true,
+      };
+    }
+  }
 
   const json = await loadFile(`${FOLDER[layer]}/${state}.json`);
   if (!json) return none(layer === 'canada' ? NOTES.noProvince : NOTES.noState);
