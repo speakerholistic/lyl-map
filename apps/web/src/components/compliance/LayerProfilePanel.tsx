@@ -50,6 +50,7 @@ export default function LayerProfilePanel({ property, onClose }: Props) {
   // Location only: Canada, and care homes that come from the 2021 national list
   const isCanada = property.layer === 'canada' || !!d.unrated;
   const isListedCareHome = property.layer === 'carehomes' && !!d.unrated;
+  const from2021 = d.listYear === '2021';
   const statusLabel = isCanada
     ? 'Location only, not rated'
     : isHospice
@@ -106,16 +107,15 @@ export default function LayerProfilePanel({ property, onClose }: Props) {
               {d.facilityType && <Row label="Type" value={d.facilityType} />}
               {d.provider && <Row label={isListedCareHome ? 'Licensee' : 'Listed by'} value={d.provider} />}
               {d.capacity ? <Row label={isListedCareHome ? 'Licensed capacity' : 'Beds'} value={d.capacity} /> : null}
-              {d.licenseNumber && <Row label="License number (2021)" value={d.licenseNumber} />}
+              {d.licenseNumber && <Row label={from2021 ? 'License number (2021)' : 'License number'} value={d.licenseNumber} />}
               {isListedCareHome && d.county && <Row label="County" value={d.county} />}
               {d.licenseStatus && <Row label="Licence status" value={d.licenseStatus} />}
             </dl>
             {isListedCareHome && (
               <p className="text-sm text-gray-700 mt-3 leading-relaxed">
-                This pin shows where the home was listed in 2021. It is not a rating, and it does
-                not show inspections or citations. The home may have closed or changed names or
-                owners since then. Before you rely on it, ask the state licensing agency to confirm
-                the current license and for the most recent inspection report.
+                {from2021
+                  ? 'This pin shows where the home was listed in 2021. It is not a rating, and it does not show inspections or citations. The home may have closed or changed names or owners since then. Before you rely on it, ask the state licensing agency to confirm the current license and for the most recent inspection report.'
+                  : 'This pin shows a home on the state\'s own list of licensed homes. It is not a rating, and it does not show inspections or citations. Ask the home or the state licensing agency for the most recent inspection report.'}
               </p>
             )}
             {!isListedCareHome && (
