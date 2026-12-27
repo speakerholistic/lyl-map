@@ -71,6 +71,8 @@ export interface LayerDetail {
   unrated?: boolean;
   /** License number as the state listed it (location-only care homes) */
   licenseNumber?: string;
+  /** '2021' when the home comes from the 2021 national list, not a current state list */
+  listYear?: string;
   provider?: string;
   postal?: string;
   /** Overrides the default source line in the profile panel */
