@@ -24,12 +24,12 @@ import dynamic from 'next/dynamic';
 import type { Property, ComplianceStatus, MapLayer } from '@/data/mockProperties';
 import type { LayerId, LayerData } from '@/data/layerTypes';
 import {
+  buildCitationRecords,
+  buildOwnerGroups,
   loadGeographic,
   loadLayer,
   loadMedical,
   loadMobility,
-  loadOwnership,
-  loadRegulatory,
 } from '@/lib/clientData';
 import UrgencyBanner from '@/components/compliance/UrgencyBanner';
 import PropertyProfilePanel from '@/components/compliance/PropertyProfilePanel';
@@ -560,20 +560,6 @@ export default function MapPage() {
     staleTime: 10 * 60 * 1000,
   });
 
-  const { data: regData, isFetching: regLoading } = useQuery({
-    queryKey: ['layer-regulatory', stateFilter],
-    queryFn: () => loadRegulatory(stateFilter),
-    enabled: activeLayers.has('regulatory'),
-    staleTime: 10 * 60 * 1000,
-  });
-
-  const { data: ownData, isFetching: ownLoading } = useQuery({
-    queryKey: ['layer-ownership', stateFilter],
-    queryFn: () => loadOwnership(stateFilter),
-    enabled: activeLayers.has('ownership'),
-    staleTime: 10 * 60 * 1000,
-  });
-
   const { data: mobData, isFetching: mobLoading } = useQuery({
     queryKey: ['layer-mobility', stateFilter],
     queryFn: () => loadMobility(stateFilter),
@@ -588,31 +574,49 @@ export default function MapPage() {
     staleTime: 10 * 60 * 1000,
   });
 
+  const allProperties = canFetch ? (fetchResult?.properties ?? []) : [];
+
+  // Regulatory and Ownership are worked out from the records of the type of
+  // care being shown, so their rings always match the pins on the map.
+  const loadedProperties = fetchResult?.properties;
+  const regulatoryRecords = useMemo(
+    () =>
+      canFetch && loadedProperties && activeLayers.has('regulatory')
+        ? buildCitationRecords(loadedProperties)
+        : undefined,
+    [canFetch, loadedProperties, activeLayers]
+  );
+  const ownerGroups = useMemo(
+    () =>
+      canFetch && loadedProperties && activeLayers.has('ownership')
+        ? buildOwnerGroups(loadedProperties)
+        : undefined,
+    [canFetch, loadedProperties, activeLayers]
+  );
+
   const layerData: LayerData = {
     geographic: geoData?.clusters,
-    regulatory: regData?.records,
-    ownership: ownData?.chains,
+    regulatory: regulatoryRecords,
+    ownership: ownerGroups,
     mobility: mobData?.zones,
     medical: medData?.providers,
   };
 
   const layerCounts: Partial<Record<LayerId, number>> = {
     geographic: geoData?.clusters?.length,
-    regulatory: regData?.records?.filter((r) => r.status !== 'compliant').length,
-    ownership: ownData?.chains?.filter((c) => c.portfolioSize >= 2).length,
+    regulatory: regulatoryRecords?.length,
+    ownership: ownerGroups?.length,
     mobility: mobData?.zones?.length,
     medical: medData?.providers?.length,
   };
 
   const layerLoading: Partial<Record<LayerId, boolean>> = {
     geographic: geoLoading,
-    regulatory: regLoading,
-    ownership: ownLoading,
+    regulatory: false,
+    ownership: false,
     mobility: mobLoading,
     medical: medLoading,
   };
-
-  const allProperties = canFetch ? (fetchResult?.properties ?? []) : [];
 
   // Suggestions for the search box: the cities and homes in the data already loaded
   const searchOptions = useMemo<LocationOption[]>(() => {
