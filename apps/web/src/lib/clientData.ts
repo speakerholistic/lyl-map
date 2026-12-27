@@ -240,6 +240,49 @@ export function buildOwnershipChains(
     }));
 }
 
+/**
+ * The named owner of a home, when the saved record has one. Skilled nursing
+ * homes carry Medicare's chain name, California care homes carry the licensee.
+ * Hospice records only say the kind of owner (for example "For-profit"), which
+ * is not a name, so they return null.
+ */
+export function ownerName(p: { ownershipChain?: string; layer?: string }): string | null {
+  const raw = (p.ownershipChain ?? '').trim();
+  if (!raw || p.layer === 'hospice') return null;
+  if (p.layer === 'carehomes') return raw;
+  const chain = raw.match(/^(.*?) — \d+ facilit/);
+  return chain ? chain[1].trim() : null;
+}
+
+/** Owners with two or more homes among the records given, largest first. */
+export function buildOwnerGroups(
+  properties: Array<{ id: string; ownershipChain?: string; layer?: string }>
+): OwnershipChain[] {
+  const groups = new Map<string, { name: string; ids: string[] }>();
+  for (const p of properties) {
+    const name = ownerName(p);
+    if (!name) continue;
+    const key = name.toUpperCase();
+    if (!groups.has(key)) groups.set(key, { name, ids: [] });
+    groups.get(key)!.ids.push(p.id);
+  }
+  return Array.from(groups.values())
+    .filter((g) => g.ids.length >= 2)
+    .sort((a, b) => b.ids.length - a.ids.length)
+    .map((g, i) => ({
+      chainName: g.name,
+      portfolioSize: g.ids.length,
+      entityType: 'Unknown',
+      propertyIds: g.ids,
+      accentColor: CHAIN_COLORS[i % CHAIN_COLORS.length],
+    }));
+}
+
+/** Homes with at least one citation on their saved record. */
+export function buildCitationRecords(properties: Property[]): Title22Record[] {
+  return buildRegulatory(properties).filter((r) => r.violationCount > 0);
+}
+
 // ─── Overlay loaders used by the map page ────────────────────────────────────
 export async function loadGeographic(state: string): Promise<{ clusters: DensityCluster[] }> {
   return { clusters: buildClusters(await snfFor(state)) };
