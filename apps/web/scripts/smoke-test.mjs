@@ -170,6 +170,18 @@ try {
   check('No script errors', page.errors.length === 0, page.errors.join(' | ').slice(0, 200));
   await page.close();
 
+  // Care homes from a state's own current list (location only)
+  page = await open('state=NY&layer=carehomes');
+  n = await found(page);
+  const newYorkText = await page.evaluate(() => document.body.innerText);
+  check('New York care homes load from the state list', n > 300 && /state's own list/.test(newYorkText), `${n} found`);
+  await page.close();
+  page = await open('state=MA&layer=carehomes');
+  n = await found(page);
+  check('Massachusetts care homes load', n > 200, `${n} found`);
+  check('No script errors', page.errors.length === 0, page.errors.join(' | ').slice(0, 200));
+  await page.close();
+
   // Map Layers panel: Regulatory and Ownership draw rings round the pins
   page = await open('state=TX');
   const ringCount = (page) =>
