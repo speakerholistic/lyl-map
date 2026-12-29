@@ -192,7 +192,7 @@ export default function LandingPage() {
               See how it works <ChevronRight size={14} />
             </a>
           </div>
-          <p className="mt-5 text-xs text-gray-400">
+          <p className="mt-5 text-xs text-gray-600">
             No account required · No payment · 100% free public access
           </p>
         </div>
@@ -430,7 +430,7 @@ export default function LandingPage() {
             </div>
             <span className="text-sm font-bold text-gray-900">LYL Map</span>
           </div>
-          <span className="text-xs text-gray-400">
+          <span className="text-xs text-gray-600">
             WCAG 2.1 AA · 5-Layer Compliance Stack
           </span>
           <a
