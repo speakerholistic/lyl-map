@@ -273,7 +273,7 @@ export const MODULES: Record<string, ModuleData> = {
       'Formal challenge to the unauthorized or inappropriate use of antipsychotic medications for sedation or behavioral management without documented clinical justification or family consent.',
     scripts: {
       Administrator:
-        'We are formally objecting to the administration of antipsychotic medications to this resident without our documented consent. This practice may violate CMS regulations on unnecessary medications and we are requesting immediate review.',
+        'We are formally objecting to the administration of antipsychotic medications to this resident without our documented consent. This practice may violate Centers for Medicare & Medicaid Services regulations on unnecessary medications and we are requesting immediate review.',
       'Business Office / Billing':
         'We are disputing all charges associated with antipsychotic medications administered without our consent or clinical justification. Please provide complete medication billing records for the past 90 days.',
       'Social Services Director':
@@ -283,9 +283,9 @@ export const MODULES: Record<string, ModuleData> = {
       'Director of Nursing':
         'We request a complete medication administration record review and documentation of behavioral observations that triggered antipsychotic orders for this resident. We expect written acknowledgment within 72 hours.',
       'State Licensing Agency / Ombudsman':
-        'We are filing a complaint regarding the unauthorized use of antipsychotic medications for chemical restraint of this resident. This may constitute a federal regulatory violation under CMS unnecessary medication standards.',
+        'We are filing a complaint regarding the unauthorized use of antipsychotic medications for chemical restraint of this resident. This may constitute a federal regulatory violation under Centers for Medicare & Medicaid Services unnecessary medication standards.',
       'Medicare Advantage Plan / QIO':
-        'We are requesting a Quality Improvement Organization review of antipsychotic medication orders for this beneficiary. The prescribing pattern does not align with CMS safe prescribing guidelines for long-term care residents.',
+        'We are requesting a Quality Improvement Organization review of antipsychotic medication orders for this beneficiary. The prescribing pattern does not align with Centers for Medicare & Medicaid Services safe prescribing guidelines for long-term care residents.',
     },
   },
   'MOD-04': {
@@ -309,7 +309,7 @@ export const MODULES: Record<string, ModuleData> = {
       'State Licensing Agency / Ombudsman':
         "We are reporting a Stage [_] pressure injury that developed in the care home for this resident. We request a regulatory inspection and review of this care home's pressure injury prevention and wound care protocols.",
       'Medicare Advantage Plan / QIO':
-        'We are reporting a pressure injury occurrence for review by your quality improvement program. This wound may meet the threshold for a reportable adverse event under CMS hospital-acquired condition guidelines.',
+        'We are reporting a pressure injury occurrence for review by your quality improvement program. This wound may meet the threshold for a reportable adverse event under Centers for Medicare & Medicaid Services hospital-acquired condition guidelines.',
     },
   },
   'MOD-05': {
@@ -357,7 +357,7 @@ export const MODULES: Record<string, ModuleData> = {
       'State Licensing Agency / Ombudsman':
         "We are filing a complaint regarding medication errors affecting this resident. The errors have not been properly documented or reported, and we are requesting a licensing inspection of this care home's pharmacy and medication protocols.",
       'Medicare Advantage Plan / QIO':
-        'We are requesting a medication safety review for this beneficiary under your quality oversight program. Documented medication errors may constitute a reportable adverse event under CMS quality standards.',
+        'We are requesting a medication safety review for this beneficiary under your quality oversight program. Documented medication errors may constitute a reportable adverse event under Centers for Medicare & Medicaid Services quality standards.',
     },
   },
   'MOD-07': {
@@ -381,7 +381,7 @@ export const MODULES: Record<string, ModuleData> = {
       'State Licensing Agency / Ombudsman':
         'We are filing a formal objection to an unlawful discharge notice issued by this care home. The notice fails to meet the 30-day advance notice requirement and lacks proper clinical documentation as required under state law.',
       'Medicare Advantage Plan / QIO':
-        "We are requesting a QIO review of this discharge decision. The care home's notice does not meet CMS discharge planning standards and may constitute a premature discharge of a Medicare-eligible beneficiary.",
+        "We are requesting a QIO review of this discharge decision. The care home's notice does not meet Centers for Medicare & Medicaid Services discharge planning standards and may constitute a premature discharge of a Medicare-eligible beneficiary.",
     },
   },
   'MOD-08': {
@@ -405,7 +405,7 @@ export const MODULES: Record<string, ModuleData> = {
       'State Licensing Agency / Ombudsman':
         "We are reporting dehydration-related neglect concerns for this resident. Documentation and daily monitoring requirements appear to have been unmet, and we request a regulatory review of this care home's hydration protocols.",
       'Medicare Advantage Plan / QIO':
-        'We are requesting a quality review of hydration management for this beneficiary. Dehydration in a long-term care setting may constitute a preventable adverse event under CMS quality indicators.',
+        'We are requesting a quality review of hydration management for this beneficiary. Dehydration in a long-term care setting may constitute a preventable adverse event under Centers for Medicare & Medicaid Services quality indicators.',
     },
   },
   'MOD-09': {
@@ -429,7 +429,7 @@ export const MODULES: Record<string, ModuleData> = {
       'State Licensing Agency / Ombudsman':
         "We are reporting a wound care management failure for this resident. An infected or non-healing wound is not being properly treated or documented, and we request an inspection of this care home's wound care protocols.",
       'Medicare Advantage Plan / QIO':
-        'We are requesting quality oversight review of wound care management for this beneficiary. Wound deterioration in the care home may meet the threshold for a reportable quality event under CMS guidelines.',
+        'We are requesting quality oversight review of wound care management for this beneficiary. Wound deterioration in the care home may meet the threshold for a reportable quality event under Centers for Medicare & Medicaid Services guidelines.',
     },
   },
   'MOD-10': {
@@ -477,7 +477,7 @@ export const MODULES: Record<string, ModuleData> = {
       'State Licensing Agency / Ombudsman':
         'We are reporting a nutrition and weight management failure for this resident. Documented weight loss and inadequate meal documentation suggest neglect of dietary care standards. We request a regulatory inspection.',
       'Medicare Advantage Plan / QIO':
-        'We are requesting a quality of care review for nutrition management for this beneficiary. Unexplained weight loss in a long-term care setting is a CMS quality indicator requiring formal investigation.',
+        'We are requesting a quality of care review for nutrition management for this beneficiary. Unexplained weight loss in a long-term care setting is a Centers for Medicare & Medicaid Services quality indicator requiring formal investigation.',
     },
   },
   'MOD-12': {
@@ -525,7 +525,7 @@ export const MODULES: Record<string, ModuleData> = {
       'State Licensing Agency / Ombudsman':
         'We are filing a formal incident report with your office regarding an event that occurred at this care home. We believe mandatory reporting obligations may not have been met and request an investigation.',
       'Medicare Advantage Plan / QIO':
-        'We are requesting a quality of care review of an incident involving this beneficiary. The event may meet the threshold for a reportable adverse event under CMS quality reporting requirements.',
+        'We are requesting a quality of care review of an incident involving this beneficiary. The event may meet the threshold for a reportable adverse event under Centers for Medicare & Medicaid Services quality reporting requirements.',
     },
   },
   'MOD-14': {
@@ -549,7 +549,7 @@ export const MODULES: Record<string, ModuleData> = {
       'State Licensing Agency / Ombudsman':
         "We are reporting incontinence care neglect and a pattern of preventable UTI infections for this resident. We request a regulatory inspection of this care home's incontinence and infection control practices.",
       'Medicare Advantage Plan / QIO':
-        'We are requesting quality review of UTI prevention and incontinence care management for this beneficiary. Recurrent UTIs in long-term care are a CMS quality indicator associated with inadequate care.',
+        'We are requesting quality review of UTI prevention and incontinence care management for this beneficiary. Recurrent UTIs in long-term care are a Centers for Medicare & Medicaid Services quality indicator associated with inadequate care.',
     },
   },
   'MOD-15': {
@@ -573,7 +573,7 @@ export const MODULES: Record<string, ModuleData> = {
       'State Licensing Agency / Ombudsman':
         'We are filing a complaint regarding the unauthorized use of physical restraints on this resident. We believe the care home has failed to meet federal consent and alternatives requirements and request an investigation.',
       'Medicare Advantage Plan / QIO':
-        'We are requesting a quality review of restraint use practices for this beneficiary. Physical restraint use without proper documentation and alternatives may constitute a CMS quality of care deficiency.',
+        'We are requesting a quality review of restraint use practices for this beneficiary. Physical restraint use without proper documentation and alternatives may constitute a Centers for Medicare & Medicaid Services quality of care deficiency.',
     },
   },
   'MOD-16': {
@@ -645,7 +645,7 @@ export const MODULES: Record<string, ModuleData> = {
       'State Licensing Agency / Ombudsman':
         'We are filing a formal fall incident report with your office. The care home has not provided adequate documentation of this fall or conducted a thorough investigation. We request a regulatory inspection.',
       'Medicare Advantage Plan / QIO':
-        'We are requesting a quality of care review of this fall event for this beneficiary. Falls resulting in injury in long-term care settings are a CMS quality indicator requiring formal investigation and documentation.',
+        'We are requesting a quality of care review of this fall event for this beneficiary. Falls resulting in injury in long-term care settings are a Centers for Medicare & Medicaid Services quality indicator requiring formal investigation and documentation.',
     },
   },
   'MOD-19': {

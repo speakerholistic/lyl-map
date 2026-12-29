@@ -75,7 +75,9 @@ const fileCache = new Map<string, Promise<unknown | null>>();
 function loadFile(path: string): Promise<unknown | null> {
   let pending = fileCache.get(path);
   if (!pending) {
-    pending = fetch(dataUrl(path)).then(async (res) => {
+    // 'no-cache' makes the browser check with the server every visit, so pins
+    // are never left over from before the latest monthly refresh.
+    pending = fetch(dataUrl(path), { cache: 'no-cache' }).then(async (res) => {
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`${path} ${res.status}`);
       // Hosts that answer missing files with an HTML page still count as "not found"
