@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   Shield,
   ExternalLink,
@@ -123,7 +123,12 @@ function TourModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+      <div
+        className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-label="How to use this map"
+      >
         {/* Progress bar */}
         <div className="h-1 bg-gray-100">
           <div
@@ -703,6 +708,44 @@ export default function MapPage() {
     setSelectedProperty(property);
   }, []);
 
+  // Keyboard and screen reader support: Escape closes the guide or the open
+  // profile, and focus moves into a profile when it opens and back when it closes.
+  const lastFocusRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (showTour) closeTour();
+      else if (selectedProperty) setSelectedProperty(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showTour, selectedProperty, closeTour]);
+  const selectedId = selectedProperty?.id;
+  useEffect(() => {
+    if (selectedId) {
+      const active = document.activeElement as HTMLElement | null;
+      if (active && !active.closest('[data-profile-panel]')) lastFocusRef.current = active;
+      const t = setTimeout(() => {
+        document.querySelector<HTMLElement>('[data-profile-panel]')?.focus();
+      }, 50);
+      return () => clearTimeout(t);
+    }
+    if (lastFocusRef.current && document.contains(lastFocusRef.current)) lastFocusRef.current.focus();
+    lastFocusRef.current = null;
+  }, [selectedId]);
+
+  /** How many homes the keyboard-friendly list shows at once */
+  const [listCount, setListCount] = useState(50);
+  useEffect(() => setListCount(50), [stateFilter, mapLayer, searchQuery, statusFilter]);
+  const statusWord = (prop: Property) =>
+    unrated || prop.detail?.unrated
+      ? 'Location only'
+      : prop.status === 'clean'
+        ? 'Clean record'
+        : prop.status === 'warning'
+          ? 'Citations'
+          : 'Violations';
+
   const hasFilters = searchQuery || stateFilter || statusFilter;
   const cleanCount = matchedProperties.filter((p) => p.status === 'clean').length;
   const warningCount = matchedProperties.filter((p) => p.status === 'warning').length;
@@ -765,7 +808,7 @@ export default function MapPage() {
           <button
             onClick={() => setShowTour(true)}
             className="inline-flex items-center gap-1.5 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-full px-3 py-1.5 text-xs font-medium transition-colors"
-            aria-label="Open how-to guide"
+            aria-label="Help: how to use this map"
             title="How to use this tool"
           >
             <HelpCircle size={13} /> Help
@@ -989,6 +1032,40 @@ export default function MapPage() {
           <span className="ml-auto text-xs text-gray-500 hidden md:block">{sourceLabel}</span>
         )}
       </div>
+
+      {/* List view: the same homes as the pins, for keyboard and screen reader users */}
+      {hasUserInput && visibleProperties.length > 0 && (
+        <details className="border-b border-gray-200 bg-white px-3 md:px-6 py-2" data-home-list>
+          <summary className="cursor-pointer text-sm font-semibold text-blue-800 py-1">
+            Show these homes as a list ({matchedProperties.length.toLocaleString()})
+          </summary>
+          <ul className="mt-2 mb-2 max-h-72 overflow-y-auto divide-y divide-gray-100 border border-gray-200 rounded-lg" aria-label="Homes shown on the map">
+            {visibleProperties.slice(0, listCount).map((prop) => (
+              <li key={prop.id}>
+                <button
+                  type="button"
+                  onClick={() => handlePinClick(prop)}
+                  className="w-full text-left px-3 py-2.5 text-sm text-gray-900 hover:bg-blue-50 focus:bg-blue-50"
+                >
+                  <span className="font-semibold">{prop.name}</span>
+                  <span className="text-gray-700">
+                    {prop.city ? `, ${prop.city}` : ''}. {statusWord(prop)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {visibleProperties.length > listCount && (
+            <button
+              type="button"
+              onClick={() => setListCount((n) => n + 100)}
+              className="mb-2 text-sm font-semibold text-blue-800 underline"
+            >
+              Show 100 more
+            </button>
+          )}
+        </details>
+      )}
 
       {/* ══ STEP 1: MAP — full width, no sidebar ══ */}
       <div
