@@ -137,7 +137,7 @@ export default function MapLayerControls({
                 key={layer.id}
                 onClick={() => onToggle(layer.id)}
                 aria-pressed={isActive}
-                aria-label={`${isActive ? 'Disable' : 'Enable'} ${layer.label} layer: ${layer.description}`}
+                data-layer={layer.id}
                 title={layer.description}
                 className={`w-full flex items-center gap-2.5 px-3 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-inset text-left ${
                   isActive ? layer.bg : 'bg-white hover:bg-gray-50'
@@ -154,7 +154,7 @@ export default function MapLayerControls({
 
                 {/* Icon */}
                 <span
-                  className={`flex-shrink-0 ${isActive ? layer.dot.replace('bg-', 'text-') : 'text-gray-300'} transition-colors`}
+                  className={`flex-shrink-0 ${isActive ? layer.dot.replace('bg-', 'text-') : 'text-gray-500'} transition-colors`}
                 >
                   <Icon size={14} />
                 </span>
@@ -167,7 +167,7 @@ export default function MapLayerControls({
                     {layer.label}
                   </p>
                   <p
-                    className={`text-xs leading-tight truncate ${isActive ? 'text-gray-500' : 'text-gray-300'}`}
+                    className={`text-xs leading-tight truncate ${isActive ? 'text-gray-600' : 'text-gray-600'}`}
                   >
                     {layer.sublabel}
                   </p>

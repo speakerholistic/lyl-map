@@ -87,6 +87,8 @@ export default function PropertyProfilePanel({ property, onClose }: Props) {
     <div
       className="absolute top-0 right-0 h-full w-[380px] bg-white border-l border-gray-200 flex flex-col z-30 overflow-hidden"
       role="dialog"
+      tabIndex={-1}
+      data-profile-panel
       aria-label={`Property profile for ${property.name}`}
     >
       {/* Header */}
@@ -152,7 +154,7 @@ export default function PropertyProfilePanel({ property, onClose }: Props) {
       </div>
 
       {/* Scrollable content */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto" tabIndex={0} role="region" aria-label="Details for this home">
         {/* Section 1: Compliance History */}
         <div className="px-5 py-4 border-b border-gray-100">
           <h3 className="text-sm font-semibold text-gray-900 mb-3">Compliance History</h3>

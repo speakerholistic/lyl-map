@@ -99,6 +99,7 @@ const pinCount = (page) =>
 async function clickPin(page, index = 0) {
   const point = await page.evaluate((index) => {
     const map = window.__lylMap;
+    map.getContainer().scrollIntoView({ block: 'center' });
     const pins = [];
     map.eachLayer((l) => {
       if (l.options && l.options.shape) pins.push(l);
@@ -158,6 +159,23 @@ try {
   check('Hospice profile links to Cal Health Find', !!p && p.links.some((l) => l.includes('cdph.ca.gov')));
   await page.close();
 
+  // Keyboard and screen reader access: homes can be opened from a list, without a pin
+  page = await open('state=GA');
+  await page.evaluate(() => document.querySelector('[data-home-list] summary')?.click());
+  await wait(300);
+  const listed = await page.evaluate(() => document.querySelectorAll('[data-home-list] li button').length);
+  check('List view offers the homes as buttons', listed >= 50, `${listed} buttons`);
+  await page.focus('[data-home-list] li button');
+  await page.keyboard.press('Enter');
+  await wait(900);
+  p = await profile(page);
+  check('A home opens from the list with the keyboard', !!p && p.text.length > 100);
+  await page.keyboard.press('Escape');
+  await wait(500);
+  check('Escape closes the profile', (await profile(page)) === null);
+  check('No script errors', page.errors.length === 0, page.errors.join(' | ').slice(0, 200));
+  await page.close();
+
   // Care homes outside California: location only, from the 2021 national list
   page = await open('state=TX&layer=carehomes');
   n = await found(page);
@@ -194,8 +212,12 @@ try {
     });
   const pressLayer = async (page, word, name) => {
     await page.evaluate(
-      (start) => document.querySelector(`button[aria-label^="${start}"]`)?.click(),
-      `${word} ${name} layer`
+      (layer, wantOn) => {
+        const button = document.querySelector(`button[data-layer="${layer}"]`);
+        if (button && (button.getAttribute('aria-pressed') === 'true') !== wantOn) button.click();
+      },
+      name.toLowerCase(),
+      word === 'Enable'
     );
     await wait(900);
   };

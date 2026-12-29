@@ -151,8 +151,10 @@ export default function LocationAutocomplete({
           onFocus={() => setOpen(true)}
           placeholder={placeholder}
           aria-label={label}
+          role="combobox"
           aria-autocomplete="list"
           aria-expanded={open && suggestions.length > 0}
+          aria-controls="location-suggestions"
           aria-haspopup="listbox"
           autoComplete="off"
           spellCheck={false}
@@ -175,6 +177,7 @@ export default function LocationAutocomplete({
 
       {open && suggestions.length > 0 && (
         <div
+          id="location-suggestions"
           role="listbox"
           aria-label="Suggestions"
           className="absolute z-50 top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg overflow-hidden"
