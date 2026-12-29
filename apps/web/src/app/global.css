@@ -163,3 +163,14 @@ html {
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
   white-space: nowrap;
 }
+
+/* Accessibility (WCAG 2.1 AA contrast): small colored text on white needs a
+   contrast of at least 4.5 to 1. These shades are one step darker than the
+   Tailwind defaults they replace. */
+.text-green-600 { color: #008236; }
+.text-yellow-600 { color: #a65f00; }
+.text-amber-600 { color: #bb4d00; }
+.text-orange-600 { color: #ca3500; }
+.text-cyan-600 { color: #007595; }
+.text-rose-600 { color: #c70036; }
+.text-blue-500 { color: #155dfc; }
